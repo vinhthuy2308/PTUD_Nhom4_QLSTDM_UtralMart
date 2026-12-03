@@ -1,0 +1,9 @@
+bin/
+*.class
+.settings/
+*.rar
+*.zip
+Video/*
+!Video/.gitkeep
+FileDongGoi/*
+!FileDongGoi/.gitkeep
