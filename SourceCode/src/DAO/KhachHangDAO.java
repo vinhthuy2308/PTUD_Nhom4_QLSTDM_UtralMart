@@ -6,11 +6,44 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
 
 import ConnectDB.Connect;
+import Entity.HANGTHE;
 import Entity.KhachHang;
 
 public class KhachHangDAO {
+
+    private static final String COT_KHACH_HANG =
+            "maKH, hoTen, soDienThoai, diaChi, diemTichLuy, hangThe";
+
+    // Đọc số điểm dưới khóa của giao dịch, rồi gọi quy tắc cập nhật do Controller truyền vào.
+    void capNhatDiemSauThanhToan(Connection con, String maKH, Consumer<KhachHang> capNhatDiem)
+            throws SQLException {
+        String sqlDoc = "SELECT " + COT_KHACH_HANG + " FROM dbo.KhachHang WITH (UPDLOCK) WHERE maKH = ?";
+        KhachHang khachHang;
+        try (PreparedStatement ps = con.prepareStatement(sqlDoc)) {
+            ps.setString(1, maKH);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    throw new SQLException("Không tìm thấy khách hàng để cộng điểm.");
+                }
+                khachHang = docKhachHang(rs);
+            }
+        }
+        capNhatDiem.accept(khachHang);
+
+        String sqlCapNhat = "UPDATE dbo.KhachHang SET diemTichLuy = ?, hangThe = ? WHERE maKH = ?";
+        try (PreparedStatement ps = con.prepareStatement(sqlCapNhat)) {
+            ps.setInt(1, khachHang.getDiemTichLuy());
+            ps.setString(2, khachHang.getHangThe().name());
+            ps.setString(3, maKH);
+            if (ps.executeUpdate() != 1) {
+                throw new SQLException("Không cập nhật được điểm tích lũy của khách hàng.");
+            }
+        }
+    }
 
     /** Sinh mã và thêm khách trong cùng giao dịch SQL Server. */
     public KhachHang themTuDong(String hoTen, String soDienThoai, String diaChi)
@@ -18,6 +51,13 @@ public class KhachHangDAO {
         try (Connection con = Connect.moKetNoiMoi()) {
             con.setAutoCommit(false);
             try {
+                // sp_getapplock với LockOwner = Transaction cần giao dịch đang mở.
+                try (java.sql.Statement stmt = con.createStatement()) {
+                    stmt.execute("IF @@TRANCOUNT = 0 BEGIN "
+                            + "SET IMPLICIT_TRANSACTIONS OFF; "
+                            + "BEGIN TRANSACTION; END;");
+                }
+
                 // Khóa chung cho thao tác cấp số, kể cả khi nhiều máy cùng thêm khách.
                 try (java.sql.CallableStatement lock = con.prepareCall(
                         "{? = call sys.sp_getapplock(?, ?, ?, ?)}")) {
@@ -27,8 +67,11 @@ public class KhachHangDAO {
                     lock.setString(4, "Transaction");
                     lock.setInt(5, 10000);
                     lock.execute();
-                    if (lock.getInt(1) < 0)
-                        throw new SQLException("Không cấp được mã khách hàng. Vui lòng thử lại.");
+                    int maKhoa = lock.getInt(1);
+                    if (maKhoa < 0) {
+                        throw new SQLException(
+                                "Không cấp được mã khách hàng. Mã khóa SQL Server: " + maKhoa);
+                    }
                 }
 
                 try (PreparedStatement check = con.prepareStatement(
@@ -89,12 +132,15 @@ public class KhachHangDAO {
 	 private KhachHang docKhachHang(ResultSet rs)
 	            throws SQLException {
 
+	        String hangThe = rs.getString("hangThe");
 	        return new KhachHang(
 	                rs.getString("maKH"),
 	                rs.getString("hoTen"),
 	                rs.getString("soDienThoai"),
 	                rs.getString("diaChi"),
-	                rs.getInt("diemTichLuy")
+	                rs.getInt("diemTichLuy"),
+	                hangThe == null || hangThe.isBlank() ? HANGTHE.DONG
+	                        : HANGTHE.valueOf(hangThe.trim().toUpperCase(Locale.ROOT))
 	        );
 	    }
 	 //Lấy toàn bộ khách hàng	
@@ -102,7 +148,7 @@ public class KhachHangDAO {
 		 List<KhachHang> danhSach = new ArrayList<KhachHang>();
 		 
 		 String sql = 
-				 "SELECT maKH, hoTen, soDienThoai, diaChi, diemTichLuy FROM KhachHang ORDER BY maKH";
+				 "SELECT " + COT_KHACH_HANG + " FROM KhachHang ORDER BY maKH";
 		 try (
 			 Connection con = Connect.moKetNoiMoi();
 			 PreparedStatement ps = con.prepareStatement(sql);
@@ -117,7 +163,7 @@ public class KhachHangDAO {
 	 }
 	 //Tìm khách hàng theo mã
 	 public KhachHang timTheoMa(String maKH) throws SQLException{
-		 String sql = "SELECT maKH, hoTen, soDienThoai, diaChi, diemTichLuy FROM KhachHang WHERE maKH = ?";
+		 String sql = "SELECT " + COT_KHACH_HANG + " FROM KhachHang WHERE maKH = ?";
 		 try(
 				 Connection con = Connect.moKetNoiMoi();
 				 PreparedStatement ps = con.prepareStatement(sql)
@@ -136,7 +182,7 @@ public class KhachHangDAO {
 	 //Tìm khách hàng theo số điện thoại
 	 public KhachHang timTheoSoDienThoai(String soDienThoai)
 	 	throws SQLException{
-		 String sql = "SELECT maKH, hoTen, soDienThoai, diaChi, diemTichLuy FROM KhachHang WHERE soDienThoai = ?";
+		 String sql = "SELECT " + COT_KHACH_HANG + " FROM KhachHang WHERE soDienThoai = ?";
 		 try(
 				 Connection con = Connect.moKetNoiMoi();
 				 PreparedStatement ps = con.prepareStatement(sql)
@@ -197,6 +243,4 @@ public class KhachHangDAO {
 	        }
 	    }
 }
-
-
-
+ 
