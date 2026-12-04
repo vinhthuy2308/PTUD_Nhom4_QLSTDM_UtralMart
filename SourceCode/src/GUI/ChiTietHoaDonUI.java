@@ -1,8 +1,10 @@
 
 package GUI;
 
-import DAO.ChiTietHoaDonDAO;
 import Entity.ChiTietHoaDon;
+import Entity.HoaDon;
+import javax.swing.SwingUtilities;
+import Controller.HoaDonController;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -26,303 +28,259 @@ import javax.swing.table.DefaultTableModel;
 
 public class ChiTietHoaDonUI extends JPanel {
 
-    private final String maHD;
+	private final String maHD;
+	private HoaDon hoaDon;
 
-    private JTable tblChiTiet;
-    private DefaultTableModel model;
+	private JTable tblChiTiet;
+	private DefaultTableModel model;
 
-    private JLabel lblMaHD;
-    private JLabel lblSoSanPham;
-    private JLabel lblTongTienHang;
-    private JLabel lblTongThue;
-    private JLabel lblTongChietKhau;
-    private JLabel lblTongThanhToan;
+	private JLabel lblMaHD;
+	private JLabel lblSoSanPham;
+	private JLabel lblTongTienHang;
+	private JLabel lblTienChuaVat;
+	private JLabel lblTongThue;
+	private JLabel lblTongChietKhau;
+	private JLabel lblTongThanhToan;
 
-    private final ChiTietHoaDonDAO dao = new ChiTietHoaDonDAO();
-    private final Runnable quayLai;
+	private final Controller.HoaDonController controller = new Controller.HoaDonController();
+	private final Runnable quayLai;
 
-    private final NumberFormat dinhDangTien =
-            NumberFormat.getNumberInstance(new Locale("vi", "VN"));
+	private final NumberFormat dinhDangTien = NumberFormat.getNumberInstance(Locale.US);
 
-    public ChiTietHoaDonUI(String maHD, Runnable quayLai) {
-        this.maHD = maHD;
-        this.quayLai = quayLai;
-        setBackground(new Color(247, 249, 252));
-        setLayout(new BorderLayout(12, 12));
+	public ChiTietHoaDonUI(String maHD, Runnable quayLai) {
+		this.maHD = maHD;
+		this.quayLai = quayLai;
+		dinhDangTien.setMinimumFractionDigits(0);
+		dinhDangTien.setMaximumFractionDigits(2);
+		setBackground(new Color(247, 249, 252));
+		setLayout(new BorderLayout(12, 12));
 
-        taoGiaoDien();
-        loadChiTietHoaDon();
-    }
+		taoGiaoDien();
+		loadChiTietHoaDon();
+	}
 
-    // Tạo giao diện
-    private void taoGiaoDien() {
-        JPanel pnlHeader = new JPanel();
-        pnlHeader.setOpaque(false);
-        pnlHeader.setLayout(new javax.swing.BoxLayout(pnlHeader, javax.swing.BoxLayout.Y_AXIS));
-        pnlHeader.setBorder(BorderFactory.createEmptyBorder(16, 20, 4, 20));
-        JLabel lblTieuDe = new JLabel("Chi tiết hóa đơn");
-        lblTieuDe.setFont(new Font("Arial", Font.BOLD, 23));
-        lblTieuDe.setForeground(new Color(35, 73, 112));
-        JLabel lblMoTa = new JLabel("Sản phẩm, thuế và các khoản thanh toán của hóa đơn");
-        lblMoTa.setFont(new Font("Arial", Font.PLAIN, 12));
-        lblMoTa.setForeground(new Color(108, 116, 126));
-        pnlHeader.add(lblTieuDe);
-        pnlHeader.add(Box.createVerticalStrut(4));
-        pnlHeader.add(lblMoTa);
-        add(pnlHeader, BorderLayout.NORTH);
+	// Tạo giao diện
+	private void taoGiaoDien() {
+		JPanel pnlHeader = new JPanel();
+		pnlHeader.setOpaque(false);
+		pnlHeader.setLayout(new javax.swing.BoxLayout(pnlHeader, javax.swing.BoxLayout.Y_AXIS));
+		pnlHeader.setBorder(BorderFactory.createEmptyBorder(16, 20, 4, 20));
+		JLabel lblTieuDe = new JLabel("Chi tiết hóa đơn");
+		lblTieuDe.setFont(new Font("Arial", Font.BOLD, 23));
+		lblTieuDe.setForeground(new Color(35, 73, 112));
+		JLabel lblMoTa = new JLabel("Sản phẩm, thuế và các khoản thanh toán của hóa đơn");
+		lblMoTa.setFont(new Font("Arial", Font.PLAIN, 12));
+		lblMoTa.setForeground(new Color(108, 116, 126));
+		pnlHeader.add(lblTieuDe);
+		pnlHeader.add(Box.createVerticalStrut(4));
+		pnlHeader.add(lblMoTa);
+		add(pnlHeader, BorderLayout.NORTH);
 
-        // Thông tin hóa đơn
-        JPanel pnlThongTin = new JPanel(new GridLayout(1, 2, 12, 8));
-        pnlThongTin.setBackground(Color.WHITE);
+		// Thông tin hóa đơn
+		JPanel pnlThongTin = new JPanel(new GridLayout(1, 2, 12, 8));
+		pnlThongTin.setBackground(Color.WHITE);
 
-        pnlThongTin.setBorder(
-                BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(new Color(218, 226, 234)),
-                        BorderFactory.createEmptyBorder(12, 14, 12, 14))
-        );
+		pnlThongTin
+				.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(218, 226, 234)),
+						BorderFactory.createEmptyBorder(12, 14, 12, 14)));
 
-        lblMaHD = new JLabel("Mã hóa đơn: " + maHD);
-        lblSoSanPham = new JLabel("Số dòng sản phẩm: 0");
-        lblMaHD.setFont(new Font("Arial", Font.BOLD, 14));
-        lblMaHD.setForeground(new Color(35, 73, 112));
-        lblSoSanPham.setFont(new Font("Arial", Font.PLAIN, 13));
-        lblSoSanPham.setForeground(new Color(91, 101, 113));
+		lblMaHD = new JLabel("Mã hóa đơn: " + maHD);
+		lblSoSanPham = new JLabel("Số dòng sản phẩm: 0");
+		lblMaHD.setFont(new Font("Arial", Font.BOLD, 14));
+		lblMaHD.setForeground(new Color(35, 73, 112));
+		lblSoSanPham.setFont(new Font("Arial", Font.PLAIN, 13));
+		lblSoSanPham.setForeground(new Color(91, 101, 113));
 
-        pnlThongTin.add(lblMaHD);
-        pnlThongTin.add(lblSoSanPham);
+		pnlThongTin.add(lblMaHD);
+		pnlThongTin.add(lblSoSanPham);
 
-        // Bảng chi tiết hóa đơn
-        String[] columns = {
-            "STT",
-            "Mã sản phẩm",
-            "Số lượng",
-            "Đơn giá (VNĐ)",
-            "Thành tiền (VNĐ)",
-            "Thuế (%)",
-            "Tiền thuế (VNĐ)",
-            "Chiết khấu (VNĐ)",
-            "Thanh toán (VNĐ)"
-        };
+		// Bảng chi tiết hóa đơn
+		String[] columns = { "STT", "Mã sản phẩm", "Số lượng", "Đơn giá (VNĐ)", "Thành tiền (VNĐ)", "Thuế (%)",
+				"Tiền thuế (VNĐ)", "Chiết khấu (VNĐ)", "Thanh toán (VNĐ)" };
 
-        model = new DefaultTableModel(columns, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
+		model = new DefaultTableModel(columns, 0) {
+			@Override
+			public boolean isCellEditable(int row, int column) {
+				return false;
+			}
+		};
 
-        tblChiTiet = new JTable(model);
-        tblChiTiet.setRowHeight(28);
-        tblChiTiet.setFont(new Font("Arial", Font.PLAIN, 12));
-        tblChiTiet.setFillsViewportHeight(true);
-        tblChiTiet.setShowVerticalLines(false);
-        tblChiTiet.setGridColor(new Color(232, 235, 239));
-        tblChiTiet.setSelectionBackground(new Color(230, 240, 249));
-        tblChiTiet.setAutoCreateRowSorter(true);
+		tblChiTiet = new JTable(model);
+		tblChiTiet.setRowHeight(28);
+		tblChiTiet.setFont(new Font("Arial", Font.PLAIN, 14));
+		tblChiTiet.setFillsViewportHeight(true);
+		tblChiTiet.setShowVerticalLines(false);
+		tblChiTiet.setGridColor(new Color(232, 235, 239));
+		tblChiTiet.setSelectionBackground(GiaoDienChung.SELECTION);
+		tblChiTiet.setSelectionForeground(GiaoDienChung.TEXT);
+		tblChiTiet.setAutoCreateRowSorter(true);
 
-        tblChiTiet.getTableHeader().setFont(
-                new Font("Arial", Font.BOLD, 12)
-        );
-        tblChiTiet.getTableHeader().setBackground(new Color(239, 243, 247));
-        tblChiTiet.getTableHeader().setForeground(new Color(48, 61, 75));
-        tblChiTiet.getTableHeader().setReorderingAllowed(false);
-        tblChiTiet.setIntercellSpacing(new java.awt.Dimension(0, 1));
+		tblChiTiet.getTableHeader().setFont(new Font("Arial", Font.BOLD, 14));
+		tblChiTiet.getTableHeader().setBackground(new Color(239, 243, 247));
+		tblChiTiet.getTableHeader().setForeground(new Color(48, 61, 75));
+		tblChiTiet.getTableHeader().setReorderingAllowed(false);
+		tblChiTiet.setIntercellSpacing(new java.awt.Dimension(0, 1));
 
-        tblChiTiet.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+		tblChiTiet.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 
-        int[] doRong = {
-            45, 110, 75, 120, 135, 75, 125, 130, 145
-        };
+		int[] doRong = { 45, 110, 75, 120, 135, 75, 125, 130, 145 };
 
-        for (int i = 0; i < doRong.length; i++) {
-            tblChiTiet.getColumnModel()
-                    .getColumn(i)
-                    .setPreferredWidth(doRong[i]);
-        }
+		for (int i = 0; i < doRong.length; i++) {
+			tblChiTiet.getColumnModel().getColumn(i).setPreferredWidth(doRong[i]);
+		}
 
-        JScrollPane scroll = new JScrollPane(tblChiTiet);
-        scroll.getViewport().setBackground(Color.WHITE);
+		JScrollPane scroll = new JScrollPane(tblChiTiet);
+		scroll.getViewport().setBackground(Color.WHITE);
 
-        scroll.setBorder(
-                BorderFactory.createTitledBorder(
-                        BorderFactory.createLineBorder(new Color(218, 226, 234)),
-                        "Danh sách sản phẩm")
-        );
+		scroll.setBorder(BorderFactory.createTitledBorder(BorderFactory.createLineBorder(new Color(218, 226, 234)),
+				"Danh sách sản phẩm"));
 
-        JPanel pnlCenter = new JPanel(
-                new BorderLayout(10, 10)
-        );
+		JPanel pnlCenter = new JPanel(new BorderLayout(10, 10));
 
-        pnlCenter.setBorder(
-                BorderFactory.createEmptyBorder(0, 15, 0, 15)
-        );
+		pnlCenter.setBorder(BorderFactory.createEmptyBorder(0, 15, 0, 15));
 
-        pnlCenter.add(pnlThongTin, BorderLayout.NORTH);
-        pnlCenter.add(scroll, BorderLayout.CENTER);
+		pnlCenter.add(pnlThongTin, BorderLayout.NORTH);
+		pnlCenter.add(scroll, BorderLayout.CENTER);
 
-        add(pnlCenter, BorderLayout.CENTER);
+		add(pnlCenter, BorderLayout.CENTER);
 
-        // Tổng kết hóa đơn
-        JPanel pnlTongKet = new JPanel(
-                new GridLayout(4, 2, 10, 8)
-        );
+		// Tổng kết hóa đơn
+		JPanel pnlTongKet = new JPanel(new GridLayout(5, 2, 10, 8));
 
-        pnlTongKet.setBackground(Color.WHITE);
-        pnlTongKet.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(218, 226, 234)),
-                BorderFactory.createEmptyBorder(12, 16, 12, 16)));
+		pnlTongKet.setBackground(Color.WHITE);
+		pnlTongKet
+				.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(218, 226, 234)),
+						BorderFactory.createEmptyBorder(12, 16, 12, 16)));
 
-        lblTongTienHang = new JLabel("0 VNĐ");
-        lblTongThue = new JLabel("0 VNĐ");
-        lblTongChietKhau = new JLabel("0 VNĐ");
-        lblTongThanhToan = new JLabel("0 VNĐ");
+		lblTongTienHang = new JLabel("0 VNĐ");
+		lblTienChuaVat = new JLabel("0 VNĐ");
+		lblTongThue = new JLabel("0 VNĐ");
+		lblTongChietKhau = new JLabel("0 VNĐ");
+		lblTongThanhToan = new JLabel("0 VNĐ");
 
-        JLabel lblNhomTienHang = new JLabel("Tổng tiền hàng:");
-        JLabel lblNhomThue = new JLabel("Tổng tiền thuế:");
-        JLabel lblNhomChietKhau = new JLabel("Tổng chiết khấu:");
-        JLabel lblNhomThanhToan = new JLabel("Tổng thanh toán:");
-        for (JLabel label : new JLabel[] { lblNhomTienHang, lblNhomThue, lblNhomChietKhau, lblNhomThanhToan }) {
-            label.setFont(new Font("Arial", Font.PLAIN, 13));
-            label.setForeground(new Color(87, 96, 106));
-        }
-        pnlTongKet.add(lblNhomTienHang);
-        pnlTongKet.add(lblTongTienHang);
+		JLabel lblNhomTienHang = new JLabel("Tổng cộng (đã gồm VAT):");
+		JLabel lblNhomThue = new JLabel("Tổng VAT (đã gồm trong giá):");
+		JLabel lblNhomChietKhau = new JLabel("Tổng chiết khấu:");
+		JLabel lblNhomThanhToan = new JLabel("Tổng thanh toán:");
+		for (JLabel label : new JLabel[] { lblNhomTienHang, lblNhomThue, lblNhomChietKhau, lblNhomThanhToan }) {
+			label.setFont(new Font("Arial", Font.PLAIN, 13));
+			label.setForeground(new Color(87, 96, 106));
+		}
+		pnlTongKet.add(new JLabel("Tổng tiền chưa VAT:"));
+		pnlTongKet.add(lblTienChuaVat);
+		pnlTongKet.add(lblNhomTienHang);
+		pnlTongKet.add(lblTongTienHang);
 
-        pnlTongKet.add(lblNhomThue);
-        pnlTongKet.add(lblTongThue);
+		pnlTongKet.add(lblNhomThue);
+		pnlTongKet.add(lblTongThue);
 
-        pnlTongKet.add(lblNhomChietKhau);
-        pnlTongKet.add(lblTongChietKhau);
+		pnlTongKet.add(lblNhomChietKhau);
+		pnlTongKet.add(lblTongChietKhau);
 
-        pnlTongKet.add(lblNhomThanhToan);
+		pnlTongKet.add(lblNhomThanhToan);
 
-        lblTongThanhToan.setFont(
-                new Font("Arial", Font.BOLD, 18)
-        );
+		lblTongThanhToan.setFont(new Font("Arial", Font.BOLD, 18));
 
-        lblTongTienHang.setFont(new Font("Arial", Font.PLAIN, 13));
-        lblTongThue.setFont(new Font("Arial", Font.PLAIN, 13));
-        lblTongChietKhau.setFont(new Font("Arial", Font.PLAIN, 13));
-        lblTongThanhToan.setForeground(new Color(21, 101, 66));
-        lblTongThanhToan.setHorizontalAlignment(SwingConstants.RIGHT);
-        lblTongThanhToan.setOpaque(true);
-        lblTongThanhToan.setBackground(new Color(232, 246, 238));
-        lblTongThanhToan.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
-        pnlTongKet.add(lblTongThanhToan);
+		lblTongTienHang.setFont(new Font("Arial", Font.PLAIN, 13));
+		lblTongThue.setFont(new Font("Arial", Font.PLAIN, 13));
+		lblTongChietKhau.setFont(new Font("Arial", Font.PLAIN, 13));
+		lblTongThanhToan.setForeground(new Color(21, 101, 66));
+		lblTongThanhToan.setHorizontalAlignment(SwingConstants.RIGHT);
+		lblTongThanhToan.setOpaque(true);
+		lblTongThanhToan.setBackground(new Color(232, 246, 238));
+		lblTongThanhToan.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
+		pnlTongKet.add(lblTongThanhToan);
 
-        // Nút đóng
-        JButton btnDong = new JButton("Đóng");
-        btnDong.setFont(new Font("Arial", Font.BOLD, 13));
-        btnDong.setBackground(new Color(35, 108, 170));
-        btnDong.setForeground(Color.WHITE);
-        btnDong.setFocusPainted(false);
-        btnDong.setBorderPainted(false);
-        btnDong.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-        btnDong.addActionListener(e -> quayLai.run());
+		// Nút đóng
+		JButton btnDong = new JButton("Đóng");
+		btnDong.setFont(new Font("Arial", Font.BOLD, 13));
+		btnDong.setBackground(new Color(35, 108, 170));
+		btnDong.setForeground(Color.WHITE);
+		btnDong.setFocusPainted(false);
+		btnDong.setBorderPainted(false);
+		btnDong.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+		btnDong.addActionListener(e -> quayLai.run());
 
-        JPanel pnlNut = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT)
-        );
-        pnlNut.setBackground(getBackground());
+		JButton btnIn = new JButton("In hóa đơn");
+		GiaoDienChung.apDungNutVang(btnIn);
+		btnIn.addActionListener(e -> {
+			if (hoaDon == null || hoaDon.getDsChiTiet().isEmpty()) {
+				JOptionPane.showMessageDialog(this, "Chưa có dữ liệu hóa đơn để in.");
+				return;
+			}
+			new InHoaDonUI(SwingUtilities.getWindowAncestor(this), hoaDon).setVisible(true);
+		});
 
-        pnlNut.add(btnDong);
+		JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+		pnlNut.setBackground(getBackground());
 
-        JPanel pnlBottom = new JPanel(
-                new BorderLayout(10, 10)
-        );
-        pnlBottom.setBackground(getBackground());
+		pnlNut.add(btnIn);
+		pnlNut.add(btnDong);
 
-        pnlBottom.setBorder(
-                BorderFactory.createEmptyBorder(0, 15, 10, 15)
-        );
+		JPanel pnlBottom = new JPanel(new BorderLayout(10, 10));
+		pnlBottom.setBackground(getBackground());
 
-        pnlBottom.add(pnlTongKet, BorderLayout.CENTER);
-        pnlBottom.add(pnlNut, BorderLayout.SOUTH);
+		pnlBottom.setBorder(BorderFactory.createEmptyBorder(0, 15, 10, 15));
 
-        add(pnlBottom, BorderLayout.SOUTH);
-    }
+		pnlBottom.add(pnlTongKet, BorderLayout.CENTER);
+		pnlBottom.add(pnlNut, BorderLayout.SOUTH);
 
-    // Đọc chi tiết hóa đơn từ DAO
-    private void loadChiTietHoaDon() {
-        model.setRowCount(0);
+		add(pnlBottom, BorderLayout.SOUTH);
+	}
 
-        try {
-            List<ChiTietHoaDon> dsChiTiet = dao.getByMaHD(maHD);
+	private void loadChiTietHoaDon() {
+		model.setRowCount(0);
 
-            if (dsChiTiet == null || dsChiTiet.isEmpty()) {
-                lblSoSanPham.setText("Số dòng sản phẩm: 0");
+		try {
+			hoaDon = controller.layHoaDon(maHD);
+			List<ChiTietHoaDon> dsChiTiet = hoaDon == null ? List.of() : hoaDon.getDsChiTiet();
 
-                JOptionPane.showMessageDialog(
-                        this,
-                        "Hóa đơn chưa có chi tiết hoặc không tìm thấy dữ liệu.",
-                        "Thông báo",
-                        JOptionPane.INFORMATION_MESSAGE
-                );
+			if (dsChiTiet == null || dsChiTiet.isEmpty()) {
+				lblSoSanPham.setText("Số dòng sản phẩm: 0");
 
-                return;
-            }
+				JOptionPane.showMessageDialog(this, "Hóa đơn chưa có chi tiết hoặc không tìm thấy dữ liệu.",
+						"Thông báo", JOptionPane.INFORMATION_MESSAGE);
 
-            double tongTienHang = 0;
-            double tongThue = 0;
-            double tongChietKhau = 0;
-            double tongThanhToan = 0;
+				return;
+			}
 
-            int stt = 1;
+			String cachGia = hoaDon.isGiaDaGomVat() ? "đã gồm VAT" : "chưa VAT - hóa đơn cũ";
+			tblChiTiet.getColumnModel().getColumn(3).setHeaderValue("Đơn giá (" + cachGia + ")");
+			tblChiTiet.getColumnModel().getColumn(4).setHeaderValue("Thành tiền (" + cachGia + ")");
+			tblChiTiet.getTableHeader().repaint();
+			int stt = 1;
 
-            for (ChiTietHoaDon ct : dsChiTiet) {
-                model.addRow(new Object[]{
-                    stt++,
-                    ct.getMaSP(),
-                    ct.getSoLuong(),
-                    dinhDangTien(ct.getDonGia()),
-                    dinhDangTien(ct.getThanhTien()),
-                    dinhDangTien(ct.getPhanTramThue()) + "%",
-                    dinhDangTien(ct.getTienThue()),
-                    dinhDangTien(ct.getTienChietKhau()),
-                    dinhDangTien(ct.getThanhToan())
-                });
+			for (ChiTietHoaDon ct : dsChiTiet) {
+				model.addRow(new Object[] { stt++, ct.getSanPham().getMaSP(), ct.getSoLuong(),
+						dinhDangTien(ct.getDonGia()), dinhDangTien(ct.getThanhTien()),
+						dinhDangTien(ct.getPhanTramThue()) + "%", dinhDangTien(ct.getTienThue()),
+						dinhDangTien(ct.getTienChietKhau()), dinhDangTien(HoaDonController.tinhTienDongDaLuu(ct)) });
 
-                tongTienHang += ct.getThanhTien();
-                tongThue += ct.getTienThue();
-                tongChietKhau += ct.getTienChietKhau();
-                tongThanhToan += ct.getThanhToan();
-            }
+			}
 
-            lblSoSanPham.setText(
-                    "Số dòng sản phẩm: " + dsChiTiet.size()
-            );
+			Controller.HoaDonController.TongKetChiTiet tongKet = controller.tongKetChiTiet(dsChiTiet);
 
-            lblTongTienHang.setText(
-                    dinhDangTien(tongTienHang) + " VNĐ"
-            );
+			lblSoSanPham.setText("Số dòng sản phẩm: " + dsChiTiet.size());
 
-            lblTongThue.setText(
-                    dinhDangTien(tongThue) + " VNĐ"
-            );
+			lblTongTienHang.setText(dinhDangTien(tongKet.tienHang()) + " VNĐ");
+			lblTienChuaVat.setText(dinhDangTien(controller.tongTienChuaVat(tongKet)) + " VNĐ");
 
-            lblTongChietKhau.setText(
-                    dinhDangTien(tongChietKhau) + " VNĐ"
-            );
+			lblTongThue.setText(dinhDangTien(tongKet.thue()) + " VNĐ");
 
-            lblTongThanhToan.setText(
-                    dinhDangTien(tongThanhToan) + " VNĐ"
-            );
+			lblTongChietKhau.setText(dinhDangTien(tongKet.chietKhau()) + " VNĐ");
 
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Không thể tải chi tiết hóa đơn.\nChi tiết lỗi: "
-                            + ex.getMessage(),
-                    "Lỗi",
-                    JOptionPane.ERROR_MESSAGE
-            );
+			lblTongThanhToan.setText(dinhDangTien(tongKet.thanhToan()) + " VNĐ");
 
-            ex.printStackTrace();
-        }
-    }
+		} catch (Exception ex) {
+			JOptionPane.showMessageDialog(this, "Không thể tải chi tiết hóa đơn.\nChi tiết lỗi: " + ex.getMessage(),
+					"Lỗi", JOptionPane.ERROR_MESSAGE);
 
-    // Định dạng tiền Việt Nam
-    private String dinhDangTien(double tien) {
-        return dinhDangTien.format(tien);
-    }
+			ex.printStackTrace();
+		}
+	}
+
+	// Định dạng tiền Việt Nam
+	private String dinhDangTien(java.math.BigDecimal tien) {
+		return dinhDangTien.format(tien);
+	}
 }
