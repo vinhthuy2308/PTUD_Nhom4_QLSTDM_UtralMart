@@ -2,12 +2,15 @@ package DAO;
 
 import ConnectDB.Connect;
 import Entity.ChiTietDoiTra;
-import Entity.ChiTietHoaDon;
 import Entity.HINHTHUCDOITRA;
 import Entity.HoaDon;
+import Entity.KhachHang;
+import Entity.Thue;
+import Entity.DanhMucSanPham;
 import Entity.NhanVien;
 import Entity.PhieuDoiTra;
 import Entity.SanPham;
+import Entity.VaiTro;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -27,11 +30,15 @@ public class PhieuDoiTraDAO {
      * - Thời hạn đổi trả.
      * - Lý do và điều kiện đổi trả.
      * - Giá hàng trả, giá hàng thay thế, phí.
-     * - Quyền nhân viên và phê duyệt quản lý.
+     * - Quyền lập phiếu của nhân viên CSKH hoặc quản lý.
      *
      * DAO lưu phiếu, chi tiết và trừ kho trong cùng giao dịch.
      */
-    public PhieuDoiTra them(PhieuDoiTra yeuCau)
+    public PhieuDoiTra them(PhieuDoiTra yeuCau) throws SQLException {
+        return them(yeuCau, java.util.Map.of());
+    }
+
+    public PhieuDoiTra them(PhieuDoiTra yeuCau, java.util.Map<String, List<String>> serialTheoSanPham)
             throws SQLException {
 
         if (yeuCau == null
@@ -57,7 +64,7 @@ public class PhieuDoiTraDAO {
 
                 kiemTraChiTiet(con, yeuCau);
                 kiemTraSoTienTrongGiaoDich(con, yeuCau);
-                kiemTraNguoiDuyet(con, yeuCau);
+                kiemTraNguoiLap(con, yeuCau.getNhanVienLap().getMaNV());
 
                 LocalDateTime ngayLap = LocalDateTime.now();
 
@@ -71,7 +78,11 @@ public class PhieuDoiTraDAO {
 
                 phieu.setPhiDoiTra(yeuCau.getPhiDoiTra());
                 phieu.setLoiKyThuat(yeuCau.isLoiKyThuat());
-                phieu.setQuanLyDuyet(yeuCau.getQuanLyDuyet());
+                phieu.setTongTienHangTra(yeuCau.getTongTienHangTra());
+                phieu.setTongTienHangNhan(yeuCau.getTongTienHangNhan());
+                phieu.setTienChenhLech(yeuCau.getTienChenhLech());
+                phieu.setTongTienHoan(yeuCau.getTongTienHoan());
+                phieu.setTienKhachTraThem(yeuCau.getTienKhachTraThem());
 
                 for (ChiTietDoiTra ct
                         : yeuCau.getDanhSachChiTiet()) {
@@ -80,7 +91,7 @@ public class PhieuDoiTraDAO {
                 }
 
                 if (phieu.getPhiDoiTra().compareTo(
-                        phieu.tinhTongTienHangTra()) > 0) {
+                        phieu.getTongTienHangTra()) > 0) {
 
                     throw new IllegalArgumentException(
                             "Phí đổi trả vượt giá trị hàng trả."
@@ -88,7 +99,7 @@ public class PhieuDoiTraDAO {
                 }
 
                 luuPhieu(con, phieu);
-                luuChiTiet(con, phieu);
+                luuChiTiet(con, phieu, serialTheoSanPham);
                 truKhoHangThayThe(con, phieu);
 
                 con.commit();
@@ -241,7 +252,9 @@ public class PhieuDoiTraDAO {
                     || ct.getHinhThuc() == null
                     || ct.getSoLuong() <= 0
                     || ct.getDonGia() == null
-                    || ct.getDonGia().signum() < 0) {
+                    || ct.getDonGia().signum() < 0
+                    || ct.getThanhTien() == null
+                    || ct.getThanhTien().signum() < 0) {
 
                 throw new IllegalArgumentException(
                         "Chi tiết đổi trả không hợp lệ."
@@ -342,8 +355,8 @@ public class PhieuDoiTraDAO {
         String sql =
                 "INSERT INTO PhieuDoiTra "
                 + "(maPhieu, ngayLap, lyDo, tongTienHoan, "
-                + "maHD, maNV, phiDoiTra, maNVDuyet, loiKyThuat) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + "maHD, maNV, phiDoiTra, loiKyThuat) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 
         try (PreparedStatement ps = chuanBi(con, sql)) {
             ps.setString(1, phieu.getMaPhieu());
@@ -355,17 +368,14 @@ public class PhieuDoiTraDAO {
             ps.setString(5, phieu.getHoaDon().getMaHD());
             ps.setString(6, phieu.getNhanVienLap().getMaNV());
             ps.setBigDecimal(7, phieu.getPhiDoiTra());
-            ps.setString(8, phieu.getQuanLyDuyet().getMaNV());
-            ps.setBoolean(9, phieu.isLoiKyThuat());
+            ps.setBoolean(8, phieu.isLoiKyThuat());
 
             ps.executeUpdate();
         }
     }
 
-    private void luuChiTiet(
-            Connection con,
-            PhieuDoiTra phieu) throws SQLException {
-
+    private void luuChiTiet(Connection con, PhieuDoiTra phieu,
+            java.util.Map<String, List<String>> serialTheoSanPham) throws SQLException {
         String sql =
                 "INSERT INTO ChiTietDoiTra "
                 + "(maPhieu, maSP, soLuong, donGia, "
@@ -380,13 +390,27 @@ public class PhieuDoiTraDAO {
                 ps.setString(2, ct.getSanPham().getMaSP());
                 ps.setInt(3, ct.getSoLuong());
                 ps.setBigDecimal(4, ct.getDonGia());
-                ps.setBigDecimal(5, ct.tinhThanhTien());
+                ps.setBigDecimal(5, ct.getThanhTien());
                 ps.setString(6, ct.getHinhThuc().name());
 
                 ps.addBatch();
             }
 
             ps.executeBatch();
+        }
+        if (serialTheoSanPham.isEmpty()) return;
+        String updateSerial = "UPDATE ChiTietHoaDonSerial SET maPhieu=? WHERE soSerial=? AND maHD=? AND maSP=? AND maPhieu IS NULL";
+        try (PreparedStatement ps = chuanBi(con, updateSerial)) {
+            for (ChiTietDoiTra ct : phieu.getDanhSachChiTiet()) {
+                if (ct.getHinhThuc() != HINHTHUCDOITRA.TRA_HANG) continue;
+                for (String serial : serialTheoSanPham.getOrDefault(ct.getSanPham().getMaSP(), List.of())) {
+                    ps.setString(1, phieu.getMaPhieu());
+                    ps.setNString(2, serial);
+                    ps.setString(3, phieu.getHoaDon().getMaHD());
+                    ps.setString(4, ct.getSanPham().getMaSP());
+                    if (ps.executeUpdate() != 1) throw new SQLException("Serial " + serial + " không thuộc hóa đơn này hoặc đã được trả.");
+                }
+            }
         }
     }
 
@@ -481,7 +505,7 @@ public class PhieuDoiTraDAO {
 
         String sql =
                 "SELECT p.maPhieu, p.ngayLap, p.lyDo, "
-                + "p.phiDoiTra, p.maHD, p.maNV, p.maNVDuyet, p.loiKyThuat, "
+                + "p.phiDoiTra, p.maHD, p.maNV, p.loiKyThuat, "
                 + "h.maKH, h.ngayLap AS ngayLapHD, "
                 + "h.trangThai AS trangThaiHD, "
                 + "n.hoTen AS tenNhanVien, "
@@ -501,16 +525,9 @@ public class PhieuDoiTraDAO {
                     return null;
                 }
 
-                HoaDon hd = new HoaDon();
-                hd.setMaHD(rs.getString("maHD"));
-                hd.setMaKH(rs.getString("maKH"));
-                hd.setTrangThai(rs.getString("trangThaiHD"));
-
-                Timestamp ngayHD = rs.getTimestamp("ngayLapHD");
-
-                if (ngayHD != null) {
-                    hd.setNgayLap(ngayHD.toLocalDateTime());
-                }
+                HoaDon hd = new HoaDon(rs.getString("maHD"), ngayGio(rs, "ngayLapHD"),
+                        null, rs.getString("trangThaiHD"), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                        null, khachTheoMa(rs.getString("maKH")), null, null);
 
                 NhanVien nv = new NhanVien();
                 nv.setMaNV(rs.getString("maNV"));
@@ -534,11 +551,6 @@ public class PhieuDoiTraDAO {
                 );
 
                 phieu.setLoiKyThuat(rs.getBoolean("loiKyThuat"));
-                String maDuyet = rs.getString("maNVDuyet");
-                if (maDuyet != null && !maDuyet.trim().isEmpty()) {
-                    NhanVien ql = new NhanVien(); ql.setMaNV(maDuyet);
-                    phieu.setQuanLyDuyet(ql);
-                }
                 BigDecimal phi = rs.getBigDecimal("phiDoiTra");
 
                 phieu.setPhiDoiTra(
@@ -549,6 +561,16 @@ public class PhieuDoiTraDAO {
 
         docChiTiet(con, phieu);
         return phieu;
+    }
+
+    public List<String> laySerialsTheoHoaDon(String maHD, String maSP) throws SQLException {
+        List<String> out = new ArrayList<>();
+        String sql = "SELECT soSerial FROM ChiTietHoaDonSerial WHERE maHD=? AND maSP=? AND maPhieu IS NULL ORDER BY soSerial";
+        try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = chuanBi(con, sql)) {
+            ps.setString(1, maHD); ps.setString(2, maSP);
+            try (ResultSet rs = ps.executeQuery()) { while (rs.next()) out.add(rs.getString(1)); }
+        }
+        return out;
     }
 
     private void docChiTiet(
@@ -605,9 +627,6 @@ public class PhieuDoiTraDAO {
         String sqlHD =
                 "SELECT * FROM HoaDon WHERE maHD = ?";
 
-        String sqlCT =
-                "SELECT * FROM ChiTietHoaDon "
-                + "WHERE maHD = ? ORDER BY maSP";
 
         try (Connection con = Connect.moKetNoiMoi()) {
             HoaDon hd;
@@ -620,58 +639,14 @@ public class PhieuDoiTraDAO {
                         return null;
                     }
 
-                    hd = new HoaDon();
-                    hd.setMaHD(rs.getString("maHD"));
-
-                    Timestamp ngayLap = rs.getTimestamp("ngayLap");
-
-                    if (ngayLap != null) {
-                        hd.setNgayLap(ngayLap.toLocalDateTime());
-                    }
-
-                    hd.setPhuongThucTT(
-                            rs.getString("phuongThucTT")
-                    );
-                    hd.setTrangThai(rs.getString("trangThai"));
-                    hd.setTongTien(rs.getDouble("tongTien"));
-                    hd.setTienKhachTra(
-                            rs.getDouble("tienKhachTra")
-                    );
-                    hd.setTienDatCoc(rs.getDouble("tienDatCoc"));
-                    hd.setMaNV(rs.getString("maNV"));
-                    hd.setMaKH(rs.getString("maKH"));
-                    hd.setMaUD(rs.getString("maUD"));
+                    hd = new HoaDon(rs.getString("maHD"), ngayGio(rs, "ngayLap"),
+                            rs.getString("phuongThucTT"), rs.getString("trangThai"),
+                            docTien(rs, "tongTien"), docTien(rs, "tienKhachTra"), docTien(rs, "tienDatCoc"),
+                            null, khachTheoMa(rs.getString("maKH")), null, null);
                 }
             }
 
-            List<ChiTietHoaDon> chiTiet = new ArrayList<>();
-
-            try (PreparedStatement ps = chuanBi(con, sqlCT)) {
-                ps.setString(1, hd.getMaHD());
-
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        ChiTietHoaDon ct = new ChiTietHoaDon();
-
-                        ct.setMaHD(rs.getString("maHD"));
-                        ct.setMaSP(rs.getString("maSP"));
-                        ct.setSoLuong(rs.getInt("soLuong"));
-                        ct.setDonGia(rs.getDouble("donGia"));
-                        ct.setThanhTien(rs.getDouble("thanhTien"));
-                        ct.setPhanTramThue(
-                                rs.getDouble("phanTramThue")
-                        );
-                        ct.setTienThue(rs.getDouble("tienThue"));
-                        ct.setTienChietKhau(
-                                rs.getDouble("tienChietKhau")
-                        );
-
-                        chiTiet.add(ct);
-                    }
-                }
-            }
-
-            hd.setDsChiTiet(chiTiet);
+            new ChiTietHoaDonDAO().docChiTiet(con, hd);
             return hd;
         }
     }
@@ -814,14 +789,14 @@ public class PhieuDoiTraDAO {
     // Khóa hóa đơn đã được giữ từ kiemTraHoaDon(). Nếu lịch sử thay đổi
     // sau bước xem trước, từ chối lưu để người dùng xem và xác nhận lại.
     private void kiemTraSoTienTrongGiaoDich(Connection con, PhieuDoiTra p) throws SQLException {
-        String sql = "SELECT ct.soLuong, ct.thanhTien, ct.tienThue, ct.tienChietKhau, "
+        String sql = "SELECT ct.soLuong, ct.thanhTien, ct.tienThue, ct.tienChietKhau, h.giaDaGomVat, "
                 + "COALESCE((SELECT SUM(d.soLuong) FROM ChiTietDoiTra d "
                 + "JOIN PhieuDoiTra ph ON ph.maPhieu=d.maPhieu "
                 + "WHERE ph.maHD=ct.maHD AND d.maSP=ct.maSP AND d.hinhThuc='TRA_HANG'),0) AS daTra, "
-                + "COALESCE((SELECT SUM(d.thanhTien) FROM ChiTietDoiTra d "
+                + "COALESCE((SELECT SUM(COALESCE(d.thanhTien, ROUND(d.donGia * d.soLuong, 2))) FROM ChiTietDoiTra d "
                 + "JOIN PhieuDoiTra ph ON ph.maPhieu=d.maPhieu "
                 + "WHERE ph.maHD=ct.maHD AND d.maSP=ct.maSP AND d.hinhThuc='TRA_HANG'),0) AS tienDaTra "
-                + "FROM ChiTietHoaDon ct WHERE ct.maHD=? AND ct.maSP=?";
+                + "FROM ChiTietHoaDon ct JOIN HoaDon h ON h.maHD=ct.maHD WHERE ct.maHD=? AND ct.maSP=?";
         Map<String, Integer> tra = new HashMap<>(), nhan = new HashMap<>();
         for (ChiTietDoiTra ct : p.getDanhSachChiTiet()) {
             String ma = ct.getSanPham().getMaSP();
@@ -837,7 +812,7 @@ public class PhieuDoiTraDAO {
                         if (tienHang == null || thue == null || giam == null)
                             throw new SQLException("Chi tiết hóa đơn thiếu thông tin tiền/thuế/chiết khấu.");
                         BigDecimal duKien = Util.DoiTraTinhTien.tienTraLanNay(
-                                tienHang.add(thue).subtract(giam), rs.getInt("soLuong"),
+                                tienHang.add(rs.getBoolean("giaDaGomVat") ? BigDecimal.ZERO : thue).subtract(giam), rs.getInt("soLuong"),
                                 rs.getInt("daTra"), rs.getBigDecimal("tienDaTra"), ct.getSoLuong());
                         if (duKien.compareTo(ct.getThanhTien()) != 0)
                             throw new IllegalArgumentException("Giá trị hàng trả đã thay đổi. Hãy xem trước lại.");
@@ -848,9 +823,9 @@ public class PhieuDoiTraDAO {
 
         boolean doiKyThuat = p.isLoiKyThuat();
         if (doiKyThuat && (p.getPhiDoiTra().signum() != 0 || !tra.equals(nhan)
-                || p.tinhTongTienHangTra().compareTo(p.tinhTongTienHangNhan()) != 0))
+                || p.getTongTienHangTra().compareTo(p.getTongTienHangNhan()) != 0))
             throw new IllegalArgumentException("Đổi kỹ thuật phải cùng mã, số lượng, giá trị và miễn phí.");
-        BigDecimal phiDoiY = p.tinhTongTienHangTra().multiply(new BigDecimal("0.10"))
+        BigDecimal phiDoiY = p.getTongTienHangTra().multiply(new BigDecimal("0.10"))
                 .setScale(2, RoundingMode.HALF_UP);
         if (!doiKyThuat && p.getPhiDoiTra().compareTo(phiDoiY) != 0)
             throw new IllegalArgumentException("Phí đổi trả không đúng chính sách.");
@@ -885,9 +860,7 @@ public class PhieuDoiTraDAO {
                     try (ResultSet rs = ps.executeQuery()) {
                         if (!rs.next() || rs.getBigDecimal(1) == null || rs.getBigDecimal(2) == null)
                             throw new IllegalArgumentException("Hàng thay thế chưa có giá/thuế hợp lệ.");
-                        BigDecimal gia = rs.getBigDecimal(1).multiply(
-                                BigDecimal.ONE.add(rs.getBigDecimal(2).movePointLeft(2)))
-                                .setScale(2, RoundingMode.HALF_UP);
+                        BigDecimal gia = rs.getBigDecimal(1).setScale(2, RoundingMode.HALF_UP);
                         if (gia.compareTo(ct.getDonGia()) != 0
                                 || gia.multiply(BigDecimal.valueOf(ct.getSoLuong())).compareTo(ct.getThanhTien()) != 0)
                             throw new IllegalArgumentException("Giá/thuế hàng thay thế đã thay đổi. Hãy xem trước lại.");
@@ -897,23 +870,23 @@ public class PhieuDoiTraDAO {
         }
     }
 
-    private void kiemTraNguoiDuyet(Connection con, PhieuDoiTra p) throws SQLException {
-        if (p.getQuanLyDuyet() == null || p.getQuanLyDuyet().getMaNV() == null)
-            throw new IllegalArgumentException("Thiếu quản lý duyệt phiếu.");
-        String sql = "SELECT t.vaiTro, n.trangThai FROM TaiKhoan t "
-                + "JOIN NhanVien n ON n.maNV=t.maNV WHERE n.maNV=?";
-        boolean hopLe = false;
+    private void kiemTraNguoiLap(Connection con, String maNV) throws SQLException {
+        String sql = "SELECT t.vaiTro FROM TaiKhoan t WITH (HOLDLOCK) "
+                + "JOIN NhanVien n WITH (HOLDLOCK) ON n.maNV = t.maNV "
+                + "WHERE n.maNV = ? AND n.trangThai = 1 "
+                + "AND UPPER(LTRIM(RTRIM(t.trangThai))) IN (N'HOẠT ĐỘNG', N'ACTIVE')";
         try (PreparedStatement ps = chuanBi(con, sql)) {
-            ps.setString(1, p.getQuanLyDuyet().getMaNV());
+            ps.setString(1, maNV);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    if (rs.getBoolean("trangThai")
-                            && Entity.VaiTro.fromDatabase(rs.getString("vaiTro")) == Entity.VaiTro.QUAN_LY)
-                        hopLe = true;
+                    VaiTro vaiTro = VaiTro.fromDatabase(rs.getString("vaiTro"));
+                    if (vaiTro == VaiTro.CSKH || vaiTro == VaiTro.QUAN_LY) {
+                        return;
+                    }
                 }
             }
         }
-        if (!hopLe) throw new IllegalArgumentException("Quản lý duyệt không còn quyền hoặc đã ngừng làm việc.");
+        throw new IllegalArgumentException("Người lập phiếu phải có tài khoản CSKH hoặc quản lý đang hoạt động.");
     }
 
 
@@ -927,9 +900,9 @@ public class PhieuDoiTraDAO {
             ps.setString(1,tuKhoa); ps.setString(2,tuKhoa);
             try (ResultSet rs=ps.executeQuery()) {
                 while(rs.next()) {
-                    HoaDon h=new HoaDon();h.setMaHD(rs.getString("maHD"));h.setMaKH(rs.getString("maKH"));
-                    Timestamp date=rs.getTimestamp("ngayLap");if(date!=null)h.setNgayLap(date.toLocalDateTime());
-                    h.setTrangThai(rs.getString("trangThai"));h.setTongTien(rs.getDouble("tongTien"));result.add(h);
+                    result.add(new HoaDon(rs.getString("maHD"), ngayGio(rs, "ngayLap"),
+                            null, rs.getString("trangThai"), docTien(rs, "tongTien"), BigDecimal.ZERO,
+                            BigDecimal.ZERO, null, khachTheoMa(rs.getString("maKH")), null, null));
                 }
             }
         }
@@ -939,7 +912,7 @@ public class PhieuDoiTraDAO {
     /** Tìm tên/mã theo chuỗi literal; tham số truy vấn không nối vào câu SQL. */
     public List<SanPham> timKiemSanPham(String tuKhoa) throws SQLException {
         List<SanPham> result=new ArrayList<>();
-        String sql="SELECT TOP (50) s.maSP,s.tenSP,s.giaBan,s.soLuongTon,s.trangThaiSanPham,t.phanTram "
+        String sql="SELECT TOP (50) s.maSP,s.tenSP,s.giaBan,s.soLuongTon,s.trangThaiSanPham,s.quanLySerial,dm.maDM,dm.tenDM,t.maThue,t.tenThue,t.phanTram "
                 + "FROM SanPham s LEFT JOIN DanhMucSanPham dm ON dm.maDM=s.maDM "
                 + "LEFT JOIN Thue t ON t.maThue=dm.maThue "
                 + "WHERE s.trangThaiSanPham=1 AND s.soLuongTon>0 "
@@ -949,14 +922,34 @@ public class PhieuDoiTraDAO {
             ps.setNString(1,tuKhoa);ps.setNString(2,tuKhoa);ps.setNString(3,tuKhoa);
             try(ResultSet rs=ps.executeQuery()) {
                 while(rs.next()) {
-                    SanPham s=new SanPham();s.setMaSP(rs.getString("maSP"));s.setTenSP(rs.getString("tenSP"));
-                    s.setGiaBan(rs.getBigDecimal("giaBan"));s.setPhanTramThue(rs.getBigDecimal("phanTram"));
-                    s.setSoLuongTon(rs.getInt("soLuongTon"));s.setTrangThaiSanPham(rs.getBoolean("trangThaiSanPham"));
-                    result.add(s);
+                    Thue thue = rs.getString("maThue") == null ? null :
+                            new Thue(rs.getString("maThue"), rs.getString("tenThue"), rs.getBigDecimal("phanTram"));
+                    DanhMucSanPham dm = rs.getString("maDM") == null ? null :
+                            new DanhMucSanPham(rs.getString("maDM"), rs.getString("tenDM"), null, null, thue);
+                    result.add(new SanPham(rs.getString("maSP"), rs.getString("tenSP"), null,
+                            rs.getInt("soLuongTon"), null, rs.getBoolean("trangThaiSanPham"),
+                            rs.getBigDecimal("giaBan"), null, dm, null, rs.getBoolean("quanLySerial")));
+
                 }
             }
         }
         return result;
     }
 
+    private static LocalDateTime ngayGio(ResultSet rs, String cot) throws SQLException {
+        Timestamp value = rs.getTimestamp(cot);
+        return value == null ? null : value.toLocalDateTime();
+    }
+
+    private static BigDecimal docTien(ResultSet rs, String cot) throws SQLException {
+        BigDecimal value = rs.getBigDecimal(cot);
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private static KhachHang khachTheoMa(String ma) {
+        if (ma == null || ma.isBlank()) return null;
+        KhachHang kh = new KhachHang();
+        kh.setMaKH(ma.trim());
+        return kh;
+    }
 }
