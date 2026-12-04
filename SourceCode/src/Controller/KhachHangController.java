@@ -7,174 +7,176 @@ import java.util.List;
 import java.util.Locale;
 
 import DAO.KhachHangDAO;
+import Entity.HANGTHE;
 import Entity.KhachHang;
 
 public class KhachHangController {
 	private final KhachHangDAO khachHangDAO;
 
-    public KhachHangController() {
-        this.khachHangDAO = new KhachHangDAO();
-    }
+	public KhachHangController() {
+		this.khachHangDAO = new KhachHangDAO();
+	}
+
 	// Lấy dánh sách khách hàng
-    public List<KhachHang> layDanhSach() throws SQLException{
-    	return khachHangDAO.layDanhSach();
-    }
-    
-    //Tìm khách hàng theo mã
-    //trả về null nếu không tim thấy
-    public KhachHang timTheoMa(String maKH)
-    	throws SQLException{
-    	String ma = kiemTraBatBuoc(maKH, "Mã khách hàng").toUpperCase(Locale.ROOT);
-    	return khachHangDAO.timTheoMa(ma);
-    }
-    
-   
-	//Tìm khách hàng theo số điện thoại
-    //Trả về null nếu không tìm thấy
-    public KhachHang timTheoSoDienThoai(String soDienThoai)
-            throws SQLException {
+	public List<KhachHang> layDanhSach() throws SQLException {
+		return khachHangDAO.layDanhSach();
+	}
 
-        String sdt = kiemTraSoDienThoai(soDienThoai);
+	// Tìm khách hàng theo mã
+	// trả về null nếu không tim thấy
+	public KhachHang timTheoMa(String maKH) throws SQLException {
+		String ma = kiemTraBatBuoc(maKH, "Mã khách hàng").toUpperCase(Locale.ROOT);
+		return khachHangDAO.timTheoMa(ma);
+	}
 
-        return khachHangDAO.timTheoSoDienThoai(sdt);
-    }
-    
-    public String taoMaKhachHang(String soDienThoai) throws SQLException {
-        return khachHangDAO.taoMaMoi(kiemTraSoDienThoai(soDienThoai));
-    }
+	// Tìm khách hàng theo số điện thoại
+	// Trả về null nếu không tìm thấy
+	public KhachHang timTheoSoDienThoai(String soDienThoai) throws SQLException {
 
-    //Thêm khách hàng mới
-    public KhachHang themKhachHang(String hoTen, String soDienThoai, String diaChi)
-            throws SQLException {
-        String ten = kiemTraBatBuoc(hoTen, "Họ tên");
-        String sdt = kiemTraSoDienThoai(soDienThoai);
-        String dc = kiemTraBatBuoc(diaChi, "Địa chỉ");
+		String sdt = kiemTraSoDienThoai(soDienThoai);
 
-        // Entity kiểm tra dữ liệu trước khi DAO mở giao dịch.
-        KhachHang duLieu = new KhachHang();
-        duLieu.setHoTen(ten); duLieu.setSoDienThoai(sdt); duLieu.setDiaChi(dc);
-        return khachHangDAO.themTuDong(duLieu.getHoTen(), duLieu.getSoDienThoai(), duLieu.getDiaChi());
-    }
+		return khachHangDAO.timTheoSoDienThoai(sdt);
+	}
 
-    // Giữ tương thích với mã gọi cũ; mã nhập từ giao diện không được sử dụng.
-    @Deprecated
-    public boolean themKhachHang(String maKH, String hoTen, String soDienThoai, String diaChi)
-            throws SQLException {
-        return themKhachHang(hoTen, soDienThoai, diaChi) != null;
-    }
+	public String taoMaKhachHang(String soDienThoai) throws SQLException {
+		return khachHangDAO.taoMaMoi(kiemTraSoDienThoai(soDienThoai));
+	}
 
-    //Cập nhật thông tin cá nhân
-    public boolean capNhatKhachHang(
-            String maKH,
-            String hoTen,
-            String soDienThoai,
-            String diaChi) throws SQLException {
+	// Thêm khách hàng mới
+	public KhachHang themKhachHang(String hoTen, String soDienThoai, String diaChi) throws SQLException {
+		String ten = kiemTraHoTen(hoTen);
+		String sdt = kiemTraSoDienThoai(soDienThoai);
+		String dc = kiemTraDiaChi(diaChi);
 
-        String ma = kiemTraBatBuoc(maKH, "Mã khách hàng")
-                .toUpperCase(Locale.ROOT);
+		return khachHangDAO.themTuDong(ten, sdt, dc);
+	}
 
-        String ten = kiemTraBatBuoc(hoTen, "Họ tên");
-        String sdt = kiemTraSoDienThoai(soDienThoai);
-        String dc = kiemTraBatBuoc(diaChi, "Địa chỉ");
+	// Giữ tương thích với mã gọi cũ; mã nhập từ giao diện không được sử dụng.
+	@Deprecated
+	public boolean themKhachHang(String maKH, String hoTen, String soDienThoai, String diaChi) throws SQLException {
+		return themKhachHang(hoTen, soDienThoai, diaChi) != null;
+	}
 
-        KhachHang kh = khachHangDAO.timTheoMa(ma);
+	// Cập nhật thông tin cá nhân
+	public boolean capNhatKhachHang(String maKH, String hoTen, String soDienThoai, String diaChi) throws SQLException {
 
-        if (kh == null) {
-            throw new IllegalArgumentException(
-                    "Khách hàng không tồn tại."
-            );
-        }
+		String ma = kiemTraBatBuoc(maKH, "Mã khách hàng").toUpperCase(Locale.ROOT);
 
-        KhachHang khTrungSDT =
-                khachHangDAO.timTheoSoDienThoai(sdt);
+		String ten = kiemTraHoTen(hoTen);
+		String sdt = kiemTraSoDienThoai(soDienThoai);
+		String dc = kiemTraDiaChi(diaChi);
 
-        // Khách được giữ SĐT của chính mình,
-        // nhưng không được lấy SĐT của khách khác.
-        if (khTrungSDT != null
-                && !khTrungSDT.getMaKH().equals(ma)) {
+		KhachHang kh = khachHangDAO.timTheoMa(ma);
 
-            throw new IllegalArgumentException(
-                    "Số điện thoại đã thuộc về khách hàng khác."
-            );
-        }
+		if (kh == null) {
+			throw new IllegalArgumentException("Khách hàng không tồn tại.");
+		}
 
-        kh.setHoTen(ten);
-        kh.setSoDienThoai(sdt);
-        kh.setDiaChi(dc);
+		KhachHang khTrungSDT = khachHangDAO.timTheoSoDienThoai(sdt);
 
-        // DAO chỉ cập nhật tên, SĐT và địa chỉ.
-        // Điểm và hạng thẻ được giữ nguyên.
-        return khachHangDAO.capNhatThongTin(kh);
-    }
-    
-    //Tìm theo mã, tên hoặc số điện thoại
- // Từ khóa rỗng sẽ trả về toàn bộ danh sách.
-    public List<KhachHang> timKiem(String tuKhoa)
-            throws SQLException {
+		// Khách được giữ SĐT của chính mình,
+		// nhưng không được lấy SĐT của khách khác.
+		if (khTrungSDT != null && !khTrungSDT.getMaKH().equals(ma)) {
 
-        String tuKhoaChuanHoa = chuanHoaTimKiem(tuKhoa);
+			throw new IllegalArgumentException("Số điện thoại đã thuộc về khách hàng khác.");
+		}
 
-        List<KhachHang> danhSach =
-                khachHangDAO.layDanhSach();
+		kh.setHoTen(ten);
+		kh.setSoDienThoai(sdt);
+		kh.setDiaChi(dc);
 
-        List<KhachHang> ketQua = new ArrayList<>();
+		// DAO chỉ cập nhật tên, SĐT và địa chỉ.
+		// Điểm và hạng thẻ được giữ nguyên.
+		return khachHangDAO.capNhatThongTin(kh);
+	}
 
-        for (KhachHang kh : danhSach) {
-            boolean khopMa = chuanHoaTimKiem(kh.getMaKH())
-                    .contains(tuKhoaChuanHoa);
+	// Tìm theo mã, tên hoặc số điện thoại
+	// Từ khóa rỗng sẽ trả về toàn bộ danh sách.
+	public List<KhachHang> timKiem(String tuKhoa) throws SQLException {
 
-            boolean khopTen = chuanHoaTimKiem(kh.getHoTen())
-                    .contains(tuKhoaChuanHoa);
+		String tuKhoaChuanHoa = chuanHoaTimKiem(tuKhoa);
 
-            boolean khopSDT =
-                    chuanHoaTimKiem(kh.getSoDienThoai())
-                    .contains(tuKhoaChuanHoa);
+		List<KhachHang> danhSach = khachHangDAO.layDanhSach();
 
-            if (khopMa || khopTen || khopSDT) {
-                ketQua.add(kh);
-            }
-        }
+		List<KhachHang> ketQua = new ArrayList<>();
 
-        return ketQua;
-    }
-    
-    //---Hàm hỗ trợ ---
-    private String kiemTraBatBuoc(String giaTri, String tenTruong) {
-		if(giaTri == null || giaTri.trim().isEmpty()) {
+		for (KhachHang kh : danhSach) {
+			boolean khopMa = chuanHoaTimKiem(kh.getMaKH()).contains(tuKhoaChuanHoa);
+
+			boolean khopTen = chuanHoaTimKiem(kh.getHoTen()).contains(tuKhoaChuanHoa);
+
+			boolean khopSDT = chuanHoaTimKiem(kh.getSoDienThoai()).contains(tuKhoaChuanHoa);
+
+			if (khopMa || khopTen || khopSDT) {
+				ketQua.add(kh);
+			}
+		}
+
+		return ketQua;
+	}
+
+	static void capNhatDiemVaHangThe(KhachHang khachHang, int diemCong) {
+		int diemHienTai = khachHang.getDiemTichLuy();
+		long diemMoi = (long) diemHienTai + diemCong;
+		if (diemHienTai < 0 || diemCong < 0 || diemMoi > Integer.MAX_VALUE) {
+			throw new IllegalArgumentException("Điểm tích lũy vượt phạm vi hợp lệ.");
+		}
+
+		khachHang.setDiemTichLuy((int) diemMoi);
+		khachHang.setHangThe(xacDinhHangThe((int) diemMoi));
+	}
+
+	private static HANGTHE xacDinhHangThe(int diem) {
+		if (diem >= 1000)
+			return HANGTHE.KIMCUONG;
+		if (diem >= 500)
+			return HANGTHE.VANG;
+		if (diem >= 200)
+			return HANGTHE.BAC;
+		return HANGTHE.DONG;
+	}
+
+	private String kiemTraHoTen(String hoTen) {
+		String ten = kiemTraBatBuoc(hoTen, "Họ tên").replaceAll("\\s+", " ");
+		if (ten.length() > 100) {
+			throw new IllegalArgumentException("Họ tên không được vượt quá 100 ký tự.");
+		}
+		return ten;
+	}
+
+	private String kiemTraDiaChi(String diaChi) {
+		String dc = kiemTraBatBuoc(diaChi, "Địa chỉ");
+		if (dc.length() > 255) {
+			throw new IllegalArgumentException("Địa chỉ không được vượt quá 255 ký tự.");
+		}
+		return dc;
+	}
+
+	// ---Hàm hỗ trợ ---
+	private String kiemTraBatBuoc(String giaTri, String tenTruong) {
+		if (giaTri == null || giaTri.trim().isEmpty()) {
 			throw new IllegalArgumentException(tenTruong + " không được để trống.");
 		}
 		return giaTri.trim();
 	}
-    
-    private String kiemTraSoDienThoai(String soDienThoai) {
-        String sdt = kiemTraBatBuoc(
-                soDienThoai,
-                "Số điện thoại"
-        );
 
-        if (!sdt.matches("0\\d{9}")) {
-            throw new IllegalArgumentException(
-                    "Số điện thoại phải gồm 10 chữ số, "
-                    + "bắt đầu bằng 0."
-            );
-        }
+	private String kiemTraSoDienThoai(String soDienThoai) {
+		String sdt = kiemTraBatBuoc(soDienThoai, "Số điện thoại");
 
-        return sdt;
-    }
-    
-    // Hỗ trợ tìm tên không dấu và không phân biệt hoa thường.
-    private String chuanHoaTimKiem(String giaTri) {
-        if (giaTri == null) {
-            return "";
-        }
+		if (!sdt.matches("0\\d{9}")) {
+			throw new IllegalArgumentException("Số điện thoại phải gồm 10 chữ số, " + "bắt đầu bằng 0.");
+		}
 
-        return Normalizer.normalize(
-                    giaTri.trim(),
-                    Normalizer.Form.NFD
-                )
-                .replaceAll("\\p{M}+", "")
-                .replace('đ', 'd')
-                .replace('Đ', 'D')
-                .toLowerCase(Locale.ROOT);
-    }
+		return sdt;
+	}
+
+	// Hỗ trợ tìm tên không dấu và không phân biệt hoa thường.
+	private String chuanHoaTimKiem(String giaTri) {
+		if (giaTri == null) {
+			return "";
+		}
+
+		return Normalizer.normalize(giaTri.trim(), Normalizer.Form.NFD).replaceAll("\\p{M}+", "").replace('đ', 'd')
+				.replace('Đ', 'D').toLowerCase(Locale.ROOT);
+	}
 }
