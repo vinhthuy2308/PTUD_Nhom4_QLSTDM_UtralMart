@@ -1,41 +1,95 @@
 package DAO;
 
-import ConnectDB.Connect; 
-import Entity.DanhMucSanPham; 
-import java.sql.*; 
-import java.util.*; 
+import ConnectDB.Connect;
+import Entity.DanhMucSanPham;
+import Entity.Thue;
+
+import java.sql.*;
+import java.util.*;
 //import java.math.BigDecimal;
 
-public class DanhMucSanPhamDAO { 
-    public List<DanhMucSanPham> getAll() throws SQLException {
-        List<DanhMucSanPham> a = new ArrayList<DanhMucSanPham>();
-        
-        try (Statement s = Connect.layKetNoi().createStatement();
-             ResultSet r = s.executeQuery("SELECT maDM,tenDM,tyLeLoiNhuan,moTa,maThue FROM DanhMucSanPham ORDER BY tenDM")) {
-            while (r.next()) 
-                a.add(new DanhMucSanPham(r.getString(1), r.getString(2), r.getBigDecimal(3), r.getString(4), r.getString(5)));
-        } 
-        
-        return a;
-    } 
+public class DanhMucSanPhamDAO {
+	private static final String SELECT_DANH_MUC = "SELECT dm.maDM, dm.tenDM, dm.tyLeLoiNhuan, dm.moTa, "
+			+ "t.maThue, t.tenThue, t.phanTram " + "FROM dbo.DanhMucSanPham dm "
+			+ "LEFT JOIN dbo.Thue t ON t.maThue = dm.maThue ";
 
-    public DanhMucSanPham timTheoMa(String ma) throws SQLException {
-        for (DanhMucSanPham d : getAll()) 
-            if (d.getMaDM().equals(ma)) 
-                return d;
-                
-        return null;
-    } 
+	public List<DanhMucSanPham> getAll() throws SQLException {
+		String sql = SELECT_DANH_MUC + "ORDER BY dm.tenDM";
+		List<DanhMucSanPham> danhSach = new ArrayList<DanhMucSanPham>();
 
-    public boolean them(DanhMucSanPham d) throws SQLException {
-        try (PreparedStatement p = Connect.layKetNoi().prepareStatement("INSERT INTO DanhMucSanPham(maDM,tenDM,tyLeLoiNhuan,moTa,maThue) VALUES(?,?,?,?,?)")) {
-            p.setString(1, d.getMaDM());
-            p.setString(2, d.getTenDM());
-            p.setBigDecimal(3, d.getTyLeLoiNhuan());
-            p.setString(4, d.getMoTa());
-            p.setString(5, d.getMaThue());
-            
-            return p.executeUpdate() == 1;
-        }
-    } 
+		try (Connection con = Connect.moKetNoiMoi();
+				PreparedStatement ps = con.prepareStatement(sql);
+				ResultSet rs = ps.executeQuery()) {
+			while (rs.next()) {
+				danhSach.add(docDanhMuc(rs));
+			}
+		}
+
+		return danhSach;
+	}
+
+	public DanhMucSanPham timTheoMa(String maDM) throws SQLException {
+		String sql = SELECT_DANH_MUC + "WHERE dm.maDM = ?";
+
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
+			ps.setString(1, maDM);
+
+			try (ResultSet rs = ps.executeQuery()) {
+				return rs.next() ? docDanhMuc(rs) : null;
+			}
+		}
+	}
+
+	public boolean them(DanhMucSanPham danhMuc) throws SQLException {
+		String sql = "INSERT INTO dbo.DanhMucSanPham " + "(maDM, tenDM, tyLeLoiNhuan, moTa, maThue) "
+				+ "VALUES (?, ?, ?, ?, ?)";
+
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
+			ps.setString(1, danhMuc.getMaDM());
+			ps.setNString(2, danhMuc.getTenDM());
+			ps.setBigDecimal(3, danhMuc.getTyLeLoiNhuan());
+			ps.setNString(4, danhMuc.getMoTa());
+
+			Thue thue = danhMuc.getThue();
+			if (thue == null) {
+				ps.setNull(5, Types.VARCHAR);
+			} else {
+				ps.setString(5, thue.getMaThue());
+			}
+
+			return ps.executeUpdate() == 1;
+		}
+	}
+
+	public boolean capNhat(DanhMucSanPham danhMuc) throws SQLException {
+		String sql = "UPDATE dbo.DanhMucSanPham SET tenDM=?, tyLeLoiNhuan=?, moTa=?, maThue=? WHERE maDM=?";
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
+			ps.setNString(1, danhMuc.getTenDM());
+			ps.setBigDecimal(2, danhMuc.getTyLeLoiNhuan());
+			ps.setNString(3, danhMuc.getMoTa());
+			ps.setString(4, danhMuc.getThue() == null ? null : danhMuc.getThue().getMaThue());
+			ps.setString(5, danhMuc.getMaDM());
+			return ps.executeUpdate() == 1;
+		}
+	}
+
+	public boolean xoa(String maDM) throws SQLException {
+		try (Connection con = Connect.moKetNoiMoi();
+				PreparedStatement ps = con.prepareStatement("DELETE FROM dbo.DanhMucSanPham WHERE maDM=?")) {
+			ps.setString(1, maDM);
+			return ps.executeUpdate() == 1;
+		}
+	}
+
+	private DanhMucSanPham docDanhMuc(ResultSet rs) throws SQLException {
+		String maThue = rs.getString("maThue");
+		Thue thue = null;
+
+		if (maThue != null) {
+			thue = new Thue(maThue, rs.getString("tenThue"), rs.getBigDecimal("phanTram"));
+		}
+
+		return new DanhMucSanPham(rs.getString("maDM"), rs.getString("tenDM"), rs.getBigDecimal("tyLeLoiNhuan"),
+				rs.getString("moTa"), thue);
+	}
 }

@@ -1,15 +1,16 @@
 package GUI;
 
-import Controller.SanPhamController; 
-import Entity.SanPham; 
+import Controller.SanPhamController;
+import Entity.DanhMucSanPham;
+import Entity.SanPham;
 import Entity.Thue;
-import javax.swing.*; 
-import javax.swing.border.EmptyBorder; 
-import javax.swing.table.*; 
-import java.awt.*; 
-import java.math.BigDecimal; 
-import java.text.NumberFormat; 
-import java.util.*; 
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.table.*;
+import java.awt.*;
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.util.*;
 import java.util.List;
 import java.io.File;
 import java.nio.file.Files;
@@ -17,739 +18,1067 @@ import java.nio.file.StandardCopyOption;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
-/** Màn hình quản lý sản phẩm: tra cứu, lọc trạng thái/danh mục và thêm sản phẩm. */
+/**
+ * Màn hình quản lý sản phẩm: tra cứu, lọc trạng thái/danh mục và thêm sản phẩm.
+ */
 public class GiaoDienQuanLySanPham extends JPanel {
-    private final Color ink = new Color(38, 43, 50), 
-                        muted = new Color(105, 113, 125), 
-                        yellow = new Color(255, 226, 122), 
-                        pale = new Color(216, 245, 249), 
-                        bg = new Color(247, 248, 250); 
-                        
-    private final SanPhamController controller = new SanPhamController(); 
-    private final JTextField search = new JTextField(); 
-    private final JCheckBox selling = new JCheckBox("Đang kinh doanh", true),
-                          stopped = new JCheckBox("Ngừng kinh doanh");
-                          
-    private final JComboBox<String> category = new JComboBox<String>(); 
-    
-    private final DefaultTableModel model = new DefaultTableModel(
-        new String[]{"Mã SP", "Tên sản phẩm", "Danh mục", "Giá bán", "Giá vốn", "Tồn kho", "Trạng thái", ""}, 0
-    ) {
-        public boolean isCellEditable(int r, int c) {
-            return c == 7;
-        }
-    };
-    
-    private final JTable table = new JTable(model); 
-    private List<SanPham> all = new ArrayList<SanPham>(); 
-    private List<String[]> cats = new ArrayList<String[]>();
-    
-    public GiaoDienQuanLySanPham() {
-        setOpaque(false);
-        setLayout(new BorderLayout(0, 12));
-        setBorder(new EmptyBorder(24, 18, 10, 18)); 
-        if (!Util.PhienDangNhap.coQuyenQuanLy()) {
-            add(new JLabel("Chức năng này chỉ dành cho quản lý."), BorderLayout.CENTER);
-            return;
-        }
-        add(taoBoLoc(), BorderLayout.NORTH);
-        add(taoBangKetQua(), BorderLayout.CENTER); 
-        taiDanhSach();
-    }
-    
-    private JPanel taoBoLoc() {
-        JPanel p = new JPanel(new BorderLayout(0, 10));
-        p.setOpaque(false);
-        
-        JPanel head = new JPanel(new BorderLayout(15, 0));
-        head.setOpaque(false);
-        
-        search.setFont(new Font("Arial", 0, 15));
-        search.setPreferredSize(new Dimension(440, 42));
-        search.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(new Color(218, 222, 228)),
-            new EmptyBorder(0, 14, 0, 10)
-        ));
-        search.setToolTipText("Tìm theo mã, tên sản phẩm");
-        search.addActionListener(e -> apDungBoLoc());
-        search.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) { apDungBoLoc(); }
-            public void removeUpdate(DocumentEvent e) { apDungBoLoc(); }
-            public void changedUpdate(DocumentEvent e) { apDungBoLoc(); }
-        });
-        head.add(search, BorderLayout.CENTER);
-        
-        JPanel taoBoLoc = new JPanel(new GridBagLayout());
-        taoBoLoc.setOpaque(false);
-        
-        GridBagConstraints c = new GridBagConstraints();
-        c.anchor = GridBagConstraints.NORTHWEST;
-        c.insets = new Insets(0, 8, 3, 24);
-        c.gridx = 0;
-        c.gridy = 0;
-        
-        JLabel title = new JLabel("Bộ lọc");
-        title.setFont(new Font("Arial", 1, 20));
-        title.setForeground(ink);
-        taoBoLoc.add(title, c);
-        
-        c.gridy++;
-        JLabel status = new JLabel("Trạng thái");
-        status.setFont(new Font("Arial", 1, 14));
-        status.setForeground(muted);
-        taoBoLoc.add(status, c);
-        
-        for (JCheckBox box : new JCheckBox[]{selling, stopped}) {
-            c.gridy++;
-            box.setOpaque(false);
-            box.setFont(new Font("Arial", 0, 15));
-            box.addActionListener(e -> apDungBoLoc());
-            taoBoLoc.add(box, c);
-        }
-        
-        c.gridx = 1;
-        c.gridy = 1;
-        JLabel catTitle = new JLabel("Danh mục");
-        catTitle.setFont(new Font("Arial", 1, 14));
-        catTitle.setForeground(muted);
-        taoBoLoc.add(catTitle, c);
-        
-        c.gridy++;
-        category.setPreferredSize(new Dimension(220, 34));
-        category.addActionListener(e -> apDungBoLoc());
-        taoBoLoc.add(category, c);
-        
-        p.add(taoBoLoc, BorderLayout.CENTER);
-        
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        row.setOpaque(false);
-        
-        JLabel applied = new JLabel("Lọc sản phẩm theo trạng thái và danh mục");
-        applied.setForeground(muted);
-        row.add(applied);
-        
-        JButton clear = taoNut("Xóa lọc", new Color(238, 240, 243), muted);
-        clear.addActionListener(e -> {
-            search.setText("");
-            selling.setSelected(false);
-            stopped.setSelected(false);
-            category.setSelectedIndex(0);
-            apDungBoLoc();
-        });
-        row.add(clear);
-        
-        p.add(row, BorderLayout.SOUTH);
-        return p;
-    }
-    
-    private JPanel taoBangKetQua() {
-        JPanel p = new JPanel(new BorderLayout(0, 12));
-        p.setOpaque(false);
-        
-        JPanel title = new JPanel(new BorderLayout());
-        title.setOpaque(false);
-        
-        JLabel h = new JLabel("Quản lý sản phẩm");
-        h.setFont(new Font("Arial", 1, 27));
-        h.setForeground(ink);
-        title.add(h, BorderLayout.WEST);
-        
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        actions.setOpaque(false);
-        JButton manageCategories = taoNut("Quản lý danh mục", new Color(238, 240, 243), ink);
-        manageCategories.addActionListener(e -> quanLyDanhMucVaThue());
-        actions.add(manageCategories);
-        JButton edit = taoNut("Sửa sản phẩm", new Color(238, 240, 243), ink);
-        edit.addActionListener(e -> suaSanPhamDangChon());
-        actions.add(edit);
-        JButton add = taoNut("＋Thêm sản phẩm", yellow, ink);
-        add.setFont(new Font("Dialog", Font.BOLD, 16));
-        add.setRolloverEnabled(false);
-        add.setOpaque(true);
+	private final Color ink = new Color(38, 43, 50), muted = new Color(105, 113, 125),
+			yellow = new Color(255, 226, 122), pale = new Color(216, 245, 249), bg = new Color(247, 248, 250);
+
+	private final SanPhamController controller = new SanPhamController();
+	private final JTextField search = new JTextField();
+	private final JCheckBox selling = new JCheckBox("Đang kinh doanh", true),
+			stopped = new JCheckBox("Ngừng kinh doanh");
+
+	private final JComboBox<String> category = new JComboBox<String>();
+	private final javax.swing.Timer searchTimer = new javax.swing.Timer(300, e -> taiSanPhamTheoTuKhoa());
+
+	private final DefaultTableModel model = new DefaultTableModel(
+			new String[] { "Mã SP", "Tên sản phẩm", "Danh mục", "Giá bán", "Giá vốn", "Tồn kho", "Trạng thái", "" },
+			0) {
+		public boolean isCellEditable(int r, int c) {
+			return c == 7;
+		}
+	};
+
+	private final JTable table = new JTable(model);
+	private List<SanPham> all = new ArrayList<SanPham>();
+	private List<String[]> cats = new ArrayList<String[]>();
+
+	public GiaoDienQuanLySanPham() {
+		setOpaque(false);
+		setLayout(new BorderLayout(0, 12));
+		setBorder(new EmptyBorder(24, 18, 10, 18));
+		if (!Util.PhienDangNhap.coQuyenQuanLy()) {
+			add(new JLabel("Chức năng này chỉ dành cho quản lý."), BorderLayout.CENTER);
+			return;
+		}
+		add(taoBoLoc(), BorderLayout.NORTH);
+		add(taoBangKetQua(), BorderLayout.CENTER);
+		taiDanhSach();
+	}
+
+	private JPanel taoBoLoc() {
+		JPanel p = new JPanel(new BorderLayout(0, 10));
+		p.setOpaque(true);
+		p.setBackground(Color.WHITE);
+		p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(224, 228, 233)),
+				new EmptyBorder(10, 12, 10, 12)));
+
+		JPanel head = new JPanel(new BorderLayout(15, 0));
+		head.setOpaque(false);
+
+		search.setToolTipText("Tìm theo mã sản phẩm hoặc tên sản phẩm");
+		searchTimer.setRepeats(false);
+		search.getDocument().addDocumentListener(new DocumentListener() {
+			private void schedule() {
+				searchTimer.restart();
+			}
+
+			public void insertUpdate(DocumentEvent e) {
+				schedule();
+			}
+
+			public void removeUpdate(DocumentEvent e) {
+				schedule();
+			}
+
+			public void changedUpdate(DocumentEvent e) {
+				schedule();
+			}
+		});
+		head.add(ThanhTimKiem.tao(search, "Tìm theo mã hoặc tên sản phẩm", this::timKiemSanPham), BorderLayout.CENTER);
+
+		JPanel taoBoLoc = new JPanel(new GridBagLayout());
+		taoBoLoc.setOpaque(false);
+
+		GridBagConstraints c = new GridBagConstraints();
+		c.anchor = GridBagConstraints.NORTHWEST;
+		c.insets = new Insets(0, 8, 3, 24);
+		c.gridx = 0;
+		c.gridy = 0;
+
+		JLabel title = new JLabel("Bộ lọc");
+		title.setFont(new Font("Arial", 1, 20));
+		title.setForeground(ink);
+		taoBoLoc.add(title, c);
+
+		c.gridy++;
+		JLabel status = new JLabel("Trạng thái");
+		status.setFont(new Font("Arial", 1, 14));
+		status.setForeground(muted);
+		taoBoLoc.add(status, c);
+
+		for (JCheckBox box : new JCheckBox[] { selling, stopped }) {
+			c.gridy++;
+			box.setOpaque(false);
+			box.setFont(new Font("Arial", 0, 15));
+			box.addActionListener(e -> apDungBoLoc());
+			taoBoLoc.add(box, c);
+		}
+
+		c.gridx = 1;
+		c.gridy = 1;
+		JLabel catTitle = new JLabel("Danh mục");
+		catTitle.setFont(new Font("Arial", 1, 14));
+		catTitle.setForeground(muted);
+		taoBoLoc.add(catTitle, c);
+
+		c.gridy++;
+		category.setPreferredSize(new Dimension(220, 34));
+		category.addActionListener(e -> apDungBoLoc());
+		taoBoLoc.add(category, c);
+
+		p.add(head, BorderLayout.NORTH);
+		JPanel filterHolder = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+		filterHolder.setOpaque(false);
+		filterHolder.add(taoBoLoc);
+		p.add(filterHolder, BorderLayout.CENTER);
+
+		JPanel row = new JPanel(new BorderLayout(10, 0));
+		row.setOpaque(false);
+
+		JLabel applied = new JLabel("Lọc sản phẩm theo trạng thái và danh mục");
+		applied.setForeground(muted);
+		row.add(applied, BorderLayout.WEST);
+
+		JButton clear = taoNut("Xóa lọc", new Color(238, 240, 243), muted);
+		clear.addActionListener(e -> {
+			search.setText("");
+			selling.setSelected(false);
+			stopped.setSelected(false);
+			category.setSelectedIndex(0);
+			apDungBoLoc();
+		});
+		JPanel clearActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+		clearActions.setOpaque(false);
+		clearActions.add(clear);
+		row.add(clearActions, BorderLayout.EAST);
+
+		p.add(row, BorderLayout.SOUTH);
+		return p;
+	}
+
+	private JPanel taoBangKetQua() {
+		JPanel p = new JPanel(new BorderLayout(0, 12));
+		p.setOpaque(false);
+
+		JPanel title = new JPanel(new BorderLayout());
+		title.setOpaque(false);
+
+		JLabel h = new JLabel("Quản lý sản phẩm");
+		h.setFont(new Font("Arial", 1, 27));
+		h.setForeground(ink);
+		title.add(h, BorderLayout.WEST);
+
+		JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+		actions.setOpaque(false);
+		JButton manageCategories = taoNut("Quản lý danh mục", new Color(238, 240, 243), ink);
+		manageCategories.addActionListener(e -> moQuanLyDanhMuc());
+		actions.add(manageCategories);
+		JButton edit = taoNut("Sửa sản phẩm", new Color(238, 240, 243), ink);
+		edit.addActionListener(e -> suaSanPhamDangChon());
+		actions.add(edit);
+		JButton add = taoNut("＋Thêm sản phẩm", yellow, ink);
+		add.setFont(new Font("Dialog", Font.BOLD, 16));
+		add.setRolloverEnabled(false);
+		add.setOpaque(true);
+		add.setContentAreaFilled(true);
+		add.setUI(new javax.swing.plaf.basic.BasicButtonUI());
+		add.setBackground(yellow);
+		add.setForeground(ink);
+		add.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(196, 151, 20), 1),
+				new EmptyBorder(9, 18, 9, 18)));
 //        add.setFont(new Font("Arial", 1, 16));
-        add.addActionListener(e -> themSanPham());
-        actions.add(add);
-        title.add(actions, BorderLayout.EAST);
-        
-        p.add(title, BorderLayout.NORTH);
-        
-        table.setRowHeight(44);
-        table.setFont(new Font("Arial", 0, 14));
-        table.setForeground(ink);
-        table.setShowVerticalLines(false);
-        table.setGridColor(Color.WHITE);
-        table.setFillsViewportHeight(true);
-        table.getTableHeader().setFont(new Font("Arial", 1, 14));
-        table.getTableHeader().setBackground(pale);
-        table.getTableHeader().setForeground(ink);
-        table.getTableHeader().setPreferredSize(new Dimension(0, 42));
-        table.setDefaultRenderer(Object.class, new BoVeDongXenKe());
-        table.getColumnModel().getColumn(7).setCellRenderer((t, v, s, f, r, c) -> taoNhanLienKet());
-        table.getColumnModel().getColumn(7).setCellEditor(new BoChinhSuaNutXemSanPham());
+		add.addActionListener(e -> themSanPham());
+		actions.add(add);
+		title.add(actions, BorderLayout.EAST);
 
-        p.add(new JScrollPane(table), BorderLayout.CENTER);
-        
-     // Bấm đúp vào dòng sản phẩm để xem chi tiết
-        table.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mouseClicked(java.awt.event.MouseEvent e) {
-                if (e.getClickCount() == 2
-                        && javax.swing.SwingUtilities.isLeftMouseButton(e)) {
+		p.add(title, BorderLayout.NORTH);
 
-                    int viewRow = table.rowAtPoint(e.getPoint());
+		table.setRowHeight(44);
+		table.setFont(new Font("Arial", 0, 14));
+		table.setForeground(ink);
+		table.setShowVerticalLines(false);
+		table.setGridColor(Color.WHITE);
+		table.setFillsViewportHeight(true);
+		table.getTableHeader().setFont(new Font("Arial", 1, 14));
+		table.getTableHeader().setBackground(pale);
+		table.getTableHeader().setForeground(ink);
+		table.getTableHeader().setPreferredSize(new Dimension(0, 42));
+		table.setDefaultRenderer(Object.class, new BoVeDongXenKe());
+		table.getColumnModel().getColumn(7).setCellRenderer((t, v, s, f, r, c) -> taoNhanLienKet());
+		table.getColumnModel().getColumn(7).setCellEditor(new BoChinhSuaNutXemSanPham());
 
-                    if (viewRow != -1) {
-                        int row = table.convertRowIndexToModel(viewRow);
-                        String maSP = model.getValueAt(row, 0).toString();
+		p.add(new JScrollPane(table), BorderLayout.CENTER);
 
-                        for (SanPham s : all) {
-                            if (s.getMaSP().equals(maSP)) {
-                                hienChiTietSanPham(s);
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-        });
-        
-        return p;
-    }
-    
-    ///////////////////////////////////////////////////
-    
-    
-    private JLabel taoNhanLienKet() {
-        JLabel l = new JLabel("Xem", SwingConstants.CENTER);
-        l.setForeground(new Color(35, 76, 255));
-        return l;
-    } 
-    
-    private JButton taoNut(String text, Color color, Color foreground) {
-        JButton b = new JButton(text);
-        b.setBackground(color);
-        b.setForeground(foreground);
-        b.setFocusPainted(false);
-        b.setBorder(new EmptyBorder(9, 18, 9, 18));
-        b.setFont(new Font("Arial", 1, 14));
-        return b;
-    }
-    
-    private void taiDanhSach() {
-        try {
-            all = controller.getAll();
-            cats = controller.getDanhMuc();
-            category.removeAllItems();
-            category.addItem("Tất cả danh mục");
-            
-            for (String[] d : cats) 
-                category.addItem(d[1]);
-                
-            apDungBoLoc();
-        } catch (Exception ex) {
-            model.setRowCount(0);
-            model.addRow(new Object[]{"", "Không kết nối được CSDL", "Kiểm tra SQL Server / cấu hình kết nối", "", "", "", "", ""});
-        }
-    }
-    
-    public void datNoiDungTimKiem(String text) {
-        search.setText(text == null ? "" : text);
-        apDungBoLoc();
-    }
-    
-    private void apDungBoLoc() {
-        model.setRowCount(0);
-        String q = search.getText().trim().toLowerCase(Locale.ROOT);
-        String cat = category.getSelectedIndex() > 0 && category.getSelectedIndex() - 1 < cats.size() ? cats.get(category.getSelectedIndex() - 1)[0] : null;
-        NumberFormat nf = NumberFormat.getInstance(new Locale("vi", "VN"));
-        
-        for (SanPham s : all) {
-            boolean isOut = s.getSoLuongTon() <= 0,
-                    isLow = !isOut && s.getSoLuongTon() <= 3,
-                    isSelling = s.isTrangThaiSanPham(),
-                    isStopped = !s.isTrangThaiSanPham();
-                    
-            boolean any = selling.isSelected() || stopped.isSelected();
-            
-            if (any && !((selling.isSelected() && isSelling) || (stopped.isSelected() && isStopped)))
-                continue;
-                
-            if (cat != null && !cat.equals(s.getMaDM())) 
-                continue;
-                
-            if (!q.isEmpty() && !s.getMaSP().toLowerCase(Locale.ROOT).contains(q) && !s.getTenSP().toLowerCase(Locale.ROOT).contains(q)) 
-                continue;
-                
-            String status = isStopped ? "Ngừng kinh doanh" : isOut ? "Hết hàng" : isLow ? "Sắp hết" : "Đang kinh doanh";
-            model.addRow(new Object[]{s.getMaSP(), s.getTenSP(), s.getTenDanhMuc(), dinhDangTien(nf, s.getGiaBan()), dinhDangTien(nf, s.getDonGiaNhap()), s.getSoLuongTon(), status, "Xem"});
-        }
-    }
-    
-    private String dinhDangTien(NumberFormat f, BigDecimal n) {
-        return n == null ? "—" : f.format(n);
-    } 
-    
-    private void hienChiTietSanPham(SanPham s) {
-        JPanel detail = new JPanel(new BorderLayout(18, 10));
-        JLabel photo = new JLabel("Chưa có ảnh sản phẩm", SwingConstants.CENTER);
-        photo.setPreferredSize(new Dimension(270, 220));
-        photo.setBorder(BorderFactory.createLineBorder(new Color(220, 224, 230)));
-        File imageFile = timAnhSanPham(s);
-        if (imageFile != null) {
-            ImageIcon source = new ImageIcon(imageFile.getAbsolutePath());
-            Image scaled = source.getImage().getScaledInstance(260, 210, Image.SCALE_SMOOTH);
-            photo.setText("");
-            photo.setIcon(new ImageIcon(scaled));
-        }
-        JTextArea info = new JTextArea("Mã sản phẩm: " + s.getMaSP()
-            + "\nTên sản phẩm: " + s.getTenSP()
-            + "\nDanh mục: " + s.getTenDanhMuc()
-            + "\nThuế: " + thongTinThue(s)
-            + "\nGiá bán: " + s.getGiaBan()
-            + "\nGiá nhập: " + s.getDonGiaNhap()
-            + "\nTồn kho: " + s.getSoLuongTon()
-            + "\nThông số kỹ thuật: " + (s.getThongSoKyThuat() == null ? "—" : s.getThongSoKyThuat()));
-        info.setEditable(false);
-        info.setOpaque(false);
-        info.setFont(new Font("Arial", Font.PLAIN, 14));
-        detail.add(photo, BorderLayout.WEST);
-        detail.add(info, BorderLayout.CENTER);
-        JButton choosePhoto = taoNut("Chọn / đổi ảnh sản phẩm", new Color(238,240,243), ink);
-        
-        choosePhoto.addActionListener(e -> {
-            JFileChooser chooser = new JFileChooser();
-            chooser.setDialogTitle("Chọn ảnh cho " + s.getTenSP());
+		// Bấm đúp vào dòng sản phẩm để xem chi tiết
+		table.addMouseListener(new java.awt.event.MouseAdapter() {
+			@Override
+			public void mouseClicked(java.awt.event.MouseEvent e) {
+				if (e.getClickCount() == 2 && javax.swing.SwingUtilities.isLeftMouseButton(e)) {
 
-            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-                try {
-                    String imagePath = luuAnhSanPham(
-                        chooser.getSelectedFile(),
-                        s.getMaSP()
-                    );
+					int viewRow = table.rowAtPoint(e.getPoint());
 
-                    controller.capNhatDuongDanAnh(s.getMaSP(), imagePath);
-                    s.setDuongDanAnh(imagePath);
+					if (viewRow != -1) {
+						int row = table.convertRowIndexToModel(viewRow);
+						String maSP = model.getValueAt(row, 0).toString();
 
-                    File savedImageFile = new File(imagePath);
-                    ImageIcon source = new ImageIcon(savedImageFile.getAbsolutePath());
-                    photo.setText("");
-                    photo.setIcon(new ImageIcon(
-                        source.getImage().getScaledInstance(
-                            260, 210, Image.SCALE_SMOOTH
-                        )
-                    ));
-                } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(
-                        this,
-                        ex.getMessage(),
-                        "Không lưu được ảnh",
-                        JOptionPane.ERROR_MESSAGE
-                    );
-                }
-            }
-        });
-        detail.add(choosePhoto, BorderLayout.SOUTH);
-        JOptionPane.showMessageDialog(this, detail, "Chi tiết sản phẩm", JOptionPane.INFORMATION_MESSAGE);
-    }
+						for (SanPham s : all) {
+							if (s.getMaSP().equals(maSP)) {
+								hienChiTietSanPham(s);
+								break;
+							}
+						}
+					}
+				}
+			}
+		});
 
-    private String thongTinThue(SanPham s) {
-        if (s.getMaThue() == null || s.getMaThue().trim().isEmpty()) return "Chưa gán thuế";
-        String rate = s.getPhanTramThue() == null ? "?" : s.getPhanTramThue().stripTrailingZeros().toPlainString();
-        return s.getMaThue() + " - " + s.getTenThue() + " (" + rate + "%)";
-    }
+		return p;
+	}
 
-    private String thongTinThue(String[] category) {
-        if (category.length < 5 || category[2] == null) return "Danh mục chưa gán thuế";
-        return category[2] + " - " + category[3] + " (" + category[4] + "%)";
-    }
+	///////////////////////////////////////////////////
 
-    private void quanLyDanhMucVaThue() {
-        try {
-            cats = controller.getDanhMuc();
-            List<Thue> taxes = controller.getThueApDung();
-            if (taxes.isEmpty()) throw new IllegalStateException("CSDL chưa có mức thuế 8% hoặc 10%.");
-            List<ThueLuaChon> taxOptions = new ArrayList<ThueLuaChon>();
-            for (Thue t : taxes) taxOptions.add(new ThueLuaChon(t.getMaThue(), t.getTenThue(), t.getPhanTram()));
-            String[] columns = {"Mã danh mục", "Tên danh mục", "Chọn thuế từ CSDL"};
-            DefaultTableModel taxModel = new DefaultTableModel(columns, 0) {
-                public boolean isCellEditable(int row, int column) { return column == 2; }
-            };
-            for (String[] d : cats) {
-                ThueLuaChon selected = null;
-                for (ThueLuaChon option : taxOptions) {
-                    if (d[2] != null && d[2].equals(option.maThue)) { selected = option; break; }
-                }
-                if (selected == null && d[4] != null) {
-                    BigDecimal currentRate = new BigDecimal(d[4]);
-                    for (ThueLuaChon option : taxOptions)
-                        if (currentRate.compareTo(option.phanTram) == 0) { selected = option; break; }
-                }
-                taxModel.addRow(new Object[]{d[0], d[1], selected});
-            }
-            JTable taxTable = new JTable(taxModel);
-            JComboBox<ThueLuaChon> taxChoices = new JComboBox<ThueLuaChon>();
-            for (ThueLuaChon option : taxOptions) taxChoices.addItem(option);
-            taxTable.getColumnModel().getColumn(2).setCellEditor(new DefaultCellEditor(taxChoices));
-            taxTable.setRowHeight(30);
-            taxTable.getColumnModel().getColumn(0).setPreferredWidth(100);
-            taxTable.getColumnModel().getColumn(1).setPreferredWidth(150);
-            taxTable.getColumnModel().getColumn(2).setPreferredWidth(330);
-            JPanel content = new JPanel(new BorderLayout(0, 8));
-            content.add(new JLabel("Chọn thuế có sẵn trong CSDL cho từng danh mục (mã, tên và phần trăm thuế)."), BorderLayout.NORTH);
-            content.add(new JScrollPane(taxTable), BorderLayout.CENTER);
-            content.setPreferredSize(new Dimension(700, Math.min(360, 90 + cats.size() * 32)));
-            int choice = JOptionPane.showConfirmDialog(this, content, "Quản lý danh mục và thuế",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-            if (choice != JOptionPane.OK_OPTION) return;
-            if (taxTable.isEditing()) taxTable.getCellEditor().stopCellEditing();
+	private JLabel taoNhanLienKet() {
+		JLabel l = new JLabel("Xem", SwingConstants.CENTER);
+		l.setForeground(new Color(35, 76, 255));
+		return l;
+	}
 
-            Map<String, String> updatedTaxes = new LinkedHashMap<String, String>();
-            for (int i = 0; i < cats.size(); i++) {
-                String[] d = cats.get(i);
-                ThueLuaChon selected = (ThueLuaChon) taxModel.getValueAt(i, 2);
-                if (selected != null && !selected.maThue.equals(d[2])) updatedTaxes.put(d[0], selected.maThue);
-            }
-            for (Map.Entry<String, String> update : updatedTaxes.entrySet())
-                controller.ganThueChoDanhMuc(update.getKey(), update.getValue());
-            taiDanhSach();
-            JOptionPane.showMessageDialog(this, "Đã cập nhật mức thuế.");
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể quản lý danh mục", JOptionPane.ERROR_MESSAGE);
-        }
-    }
+	private JButton taoNut(String text, Color color, Color foreground) {
+		JButton b = new JButton(text);
+		b.setBackground(color);
+		b.setForeground(foreground);
+		b.setFocusPainted(false);
+		b.setBorder(new EmptyBorder(9, 18, 9, 18));
+		b.setFont(new Font("Arial", 1, 14));
+		return b;
+	}
 
-    private static class ThueLuaChon {
-        private final String maThue;
-        private final String tenThue;
-        private final BigDecimal phanTram;
+	private void taiDanhSach() {
+		try {
+			all = controller.timKiem(search.getText().trim());
+			cats = controller.getDanhMuc();
+			category.removeAllItems();
+			category.addItem("Chọn danh mục");
+			category.addItem("Tất cả danh mục");
 
-        private ThueLuaChon(String maThue, String tenThue, BigDecimal phanTram) {
-            this.maThue = maThue;
-            this.tenThue = tenThue;
-            this.phanTram = phanTram;
-        }
+			for (String[] d : cats)
+				category.addItem(d[1]);
 
-        public String toString() {
-            String rate = phanTram == null ? "?" : phanTram.stripTrailingZeros().toPlainString();
-            return maThue + " | " + tenThue + " (" + rate + "%)";
-        }
-    }
+			apDungBoLoc();
+		} catch (Exception ex) {
+			model.setRowCount(0);
+			model.addRow(new Object[] { "", "Không kết nối được CSDL", "Kiểm tra SQL Server / cấu hình kết nối", "", "",
+					"", "", "" });
+		}
+	}
 
-    private void suaSanPhamDangChon() {
-        int selectedRow = table.getSelectedRow();
-        if (selectedRow < 0) {
-            JOptionPane.showMessageDialog(this, "Chọn sản phẩm cần sửa trong bảng.", "Chưa chọn sản phẩm", JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
-        int row = table.convertRowIndexToModel(selectedRow);
-        String maSP = String.valueOf(model.getValueAt(row, 0));
-        SanPham current = null;
-        for (SanPham product : all) if (maSP.equals(product.getMaSP())) { current = product; break; }
-        if (current == null) return;
-        try {
-            List<String[]> suppliers = controller.getNhaCungCap();
-            JComboBox<String> catBox = new JComboBox<String>();
-            int selectedCategory = -1;
-            for (int i = 0; i < cats.size(); i++) {
-                String[] d = cats.get(i);
-                catBox.addItem(d[0] + " | " + d[1]);
-                if (d[0].equals(current.getMaDM())) selectedCategory = i;
-            }
-            JComboBox<String> supBox = new JComboBox<String>();
-            int selectedSupplier = -1;
-            for (int i = 0; i < suppliers.size(); i++) {
-                String[] n = suppliers.get(i);
-                supBox.addItem(n[0] + " | " + n[1]);
-                if (n[0].equals(current.getMaNCC())) selectedSupplier = i;
-            }
-            catBox.setSelectedIndex(selectedCategory);
-            supBox.setSelectedIndex(selectedSupplier);
-            JTextField name = new JTextField(current.getTenSP());
-            JTextField cost = new JTextField(current.getDonGiaNhap().toPlainString());
-            JTextField qty = new JTextField(String.valueOf(current.getSoLuongTon()));
-            JTextField spec = new JTextField(current.getThongSoKyThuat() == null ? "" : current.getThongSoKyThuat());
-            JCheckBox active = new JCheckBox("Đang kinh doanh", current.isTrangThaiSanPham());
-            JLabel taxInfo = new JLabel(catBox.getSelectedIndex() < 0 ? "Danh mục chưa gán thuế" : thongTinThue(cats.get(catBox.getSelectedIndex())));
-            catBox.addActionListener(e -> {
-                int index = catBox.getSelectedIndex();
-                taxInfo.setText(index < 0 ? "Danh mục chưa gán thuế" : thongTinThue(cats.get(index)));
-            });
-            JPanel form = new JPanel(new GridLayout(0, 2, 8, 6));
-            form.add(new JLabel("Mã sản phẩm")); form.add(new JLabel(current.getMaSP()));
-            form.add(new JLabel("Tên sản phẩm *")); form.add(name);
-            form.add(new JLabel("Danh mục *")); form.add(catBox);
-            form.add(new JLabel("Thuế theo danh mục")); form.add(taxInfo);
-            form.add(new JLabel("Giá nhập *")); form.add(cost);
-            form.add(new JLabel("Số lượng tồn *")); form.add(qty);
-            form.add(new JLabel("Nhà cung cấp *")); form.add(supBox);
-            form.add(new JLabel("Thông số kỹ thuật")); form.add(spec);
-            form.add(new JLabel("Trạng thái")); form.add(active);
-            if (JOptionPane.showConfirmDialog(this, form, "Sửa sản phẩm", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
-            if (catBox.getSelectedIndex() < 0 || supBox.getSelectedIndex() < 0 || name.getText().trim().isEmpty())
-                throw new IllegalArgumentException("Vui lòng nhập tên và chọn danh mục, nhà cung cấp.");
-            BigDecimal inputCost = new BigDecimal(cost.getText().trim());
-            int stock = Integer.parseInt(qty.getText().trim());
-            SanPham updated = new SanPham(current.getMaSP(), name.getText().trim(), inputCost, stock,
-                    spec.getText().trim(), active.isSelected(), null,
-                    cats.get(catBox.getSelectedIndex())[0], suppliers.get(supBox.getSelectedIndex())[0]);
-            updated.setDuongDanAnh(current.getDuongDanAnh());
-            controller.capNhat(updated);
-            JOptionPane.showMessageDialog(this, "Đã cập nhật sản phẩm và thuế theo danh mục.");
-            taiDanhSach();
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể sửa sản phẩm", JOptionPane.ERROR_MESSAGE);
-        }
-    }
+	private void taiSanPhamTheoTuKhoa() {
+		String tuKhoa = search.getText().trim();
+		if (tuKhoa.isEmpty() && category.getSelectedIndex() <= 0) {
+			model.setRowCount(0);
+			return;
+		}
+		// Tìm kiếm khi chưa chọn danh mục thì tìm trên tất cả danh mục.
+		if (!tuKhoa.isEmpty() && category.getSelectedIndex() <= 0 && category.getItemCount() > 1) {
+			category.setSelectedIndex(1);
+		}
+		try {
+			all = controller.timKiem(tuKhoa);
+			apDungBoLoc();
+		} catch (Exception ex) {
+			all = new ArrayList<SanPham>();
+			model.setRowCount(0);
+			JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể tìm sản phẩm", JOptionPane.ERROR_MESSAGE);
+		}
+	}
 
-    private File timAnhSanPham(SanPham s) {
-        if (s.getDuongDanAnh() == null
-                || s.getDuongDanAnh().trim().isEmpty()) {
-            return null;
-        }
+	private void timKiemSanPham() {
+		searchTimer.stop();
+		taiSanPhamTheoTuKhoa();
+	}
 
-        File image = new File(s.getDuongDanAnh());
+	private ImageIcon layIconTimKiem() {
+		File thuMuc = new File(System.getProperty("user.dir", "."));
+		for (int i = 0; thuMuc != null && i < 8; i++, thuMuc = thuMuc.getParentFile()) {
+			File image = new File(new File(thuMuc, "images"), "search.png");
+			if (image.isFile()) {
+				ImageIcon source = new ImageIcon(image.getAbsolutePath());
+				if (source.getIconWidth() > 0 && source.getIconHeight() > 0) {
+					Image scaled = source.getImage().getScaledInstance(20, 20, Image.SCALE_SMOOTH);
+					return new ImageIcon(scaled);
+				}
+			}
+		}
+		java.net.URL resource = getClass().getResource("/images/search.png");
+		if (resource != null) {
+			ImageIcon source = new ImageIcon(resource);
+			if (source.getIconWidth() > 0 && source.getIconHeight() > 0) {
+				Image scaled = source.getImage().getScaledInstance(20, 20, Image.SCALE_SMOOTH);
+				return new ImageIcon(scaled);
+			}
+		}
+		return null;
+	}
 
-        return image.isFile() ? image : null;
-    }
-    
-    private void themSanPham() {
-        try {
-            JComboBox<String> catsBox = new JComboBox<String>();
-            for (String[] d : cats) 
-                catsBox.addItem(d[0] + " | " + d[1]);
-            List<String[]> suppliers = controller.getNhaCungCap();
-            JComboBox<String> supBox = new JComboBox<String>();
-            for (String[] n : suppliers) 
-                supBox.addItem(n[0] + " | " + n[1]);
+	public void datNoiDungTimKiem(String text) {
+		search.setText(text == null ? "" : text);
+		apDungBoLoc();
+	}
 
-            JTextField code = new JTextField("Chọn danh mục để sinh mã");
-            code.setEditable(false);
-            JTextField name = taoOCoGoiY("Nhập tên sản phẩm");
-            JTextField cost = taoOCoGoiY("Ví dụ: 2500000");
-            JTextField qty = taoOCoGoiY("Nhập số lượng tồn (từ 0 trở lên)");
-            JTextField spec = taoOCoGoiY("Nhập thông số kỹ thuật");
-            JLabel taxInfo = new JLabel("Chọn danh mục để xem thuế áp dụng");
-            JLabel nameError = taoNhanLoi(), costError = taoNhanLoi(), qtyError = taoNhanLoi(), codeError = taoNhanLoi();
-            JLabel imageLabel = new JLabel("Chưa chọn ảnh");
-            final File[] selectedImage = new File[1];
-            JButton chooseImage = taoNut("Chọn ảnh...", new Color(238,240,243), ink);
-            chooseImage.addActionListener(e -> {
-                JFileChooser chooser = new JFileChooser();
-                chooser.setDialogTitle("Chọn ảnh sản phẩm");
-                if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-                    selectedImage[0] = chooser.getSelectedFile();
-                    imageLabel.setText(selectedImage[0].getName());
-                }
-            });
+	void timTheoMaTuTrangChu(String maSP) {
+		if (category.getItemCount() < 2)
+			return;
+		selling.setSelected(true);
+		stopped.setSelected(true);
+		category.setSelectedIndex(1);
+		search.setText(maSP);
+		timKiemSanPham();
+		for (int dong = 0; dong < model.getRowCount(); dong++) {
+			if (maSP.equals(model.getValueAt(dong, 0))) {
+				int viTri = table.convertRowIndexToView(dong);
+				if (viTri >= 0) {
+					table.setRowSelectionInterval(viTri, viTri);
+					table.scrollRectToVisible(table.getCellRect(viTri, 0, true));
+				}
+				break;
+			}
+		}
+	}
 
-            JPanel form = new JPanel(new GridLayout(0, 2, 8, 5));
-            form.add(new JLabel("Danh mục * (chọn trước)")); form.add(catsBox);
-            form.add(new JLabel("Thuế theo danh mục")); form.add(taxInfo);
-            form.add(new JLabel("Mã sản phẩm (tự sinh)")); form.add(code);
-            form.add(new JLabel("Tên sản phẩm *")); form.add(name);
-            form.add(new JLabel("")); form.add(nameError);
-            form.add(new JLabel("Giá nhập *")); form.add(cost);
-            form.add(new JLabel("")); form.add(costError);
-            form.add(new JLabel("Số lượng tồn *")); form.add(qty);
-            form.add(new JLabel("")); form.add(qtyError);
-            form.add(new JLabel("Nhà cung cấp *")); form.add(supBox);
-            form.add(new JLabel("Thông số kỹ thuật")); form.add(spec);
-            form.add(new JLabel("Ảnh sản phẩm"));
-            JPanel imagePicker = new JPanel(new BorderLayout(8,0));
-            imagePicker.add(chooseImage, BorderLayout.WEST); imagePicker.add(imageLabel, BorderLayout.CENTER);
-            form.add(imagePicker);
-            JCheckBox active = new JCheckBox("Đang kinh doanh", true);
-            form.add(new JLabel("Trạng thái"));
-            form.add(active);
+	private void apDungBoLoc() {
+		model.setRowCount(0);
+		// Chỉ hiện sản phẩm sau khi người dùng chọn một danh mục cụ thể.
+		if (category.getSelectedIndex() <= 0) {
+			return;
+		}
+		String q = search.getText().trim().toLowerCase(Locale.ROOT);
+		int selectedCategory = category.getSelectedIndex();
+		String cat = selectedCategory > 1 && selectedCategory - 2 < cats.size() ? cats.get(selectedCategory - 2)[0]
+				: null;
+		NumberFormat nf = NumberFormat.getInstance(Locale.US);
+		nf.setMinimumFractionDigits(0);
+		nf.setMaximumFractionDigits(0);
 
-            catsBox.setSelectedIndex(-1);
-            supBox.setSelectedIndex(-1);
-            code.setEnabled(false); name.setEnabled(false); cost.setEnabled(false); qty.setEnabled(false);
-            spec.setEnabled(false); supBox.setEnabled(false); active.setEnabled(false); chooseImage.setEnabled(false);
-            catsBox.addActionListener(e -> {
-                boolean selected = catsBox.getSelectedIndex() >= 0;
-                code.setEnabled(selected); name.setEnabled(selected); cost.setEnabled(selected); qty.setEnabled(selected);
-                spec.setEnabled(selected); supBox.setEnabled(selected); active.setEnabled(selected); chooseImage.setEnabled(selected);
-                if (selected) {
-                    try {
-                        String[] selectedCategory = cats.get(catsBox.getSelectedIndex());
-                        String maDM = selectedCategory[0];
-                        taxInfo.setText(thongTinThue(selectedCategory));
-                        code.setText(phatSinhMaSanPhamTheoDanhMuc(maDM));
-                        codeError.setText(" ");
-                    } catch (Exception ex) { code.setText(""); codeError.setText("Không sinh được mã: " + ex.getMessage()); }
-                } else {
-                    taxInfo.setText("Chọn danh mục để xem thuế áp dụng");
-                }
-            });
+		for (SanPham s : all) {
+			boolean isOut = s.getSoLuongTon() <= 0, isLow = !isOut && s.getSoLuongTon() <= 3,
+					isSelling = s.isTrangThaiSanPham(), isStopped = !s.isTrangThaiSanPham();
 
-            Runnable validate = () -> {
-                String n = layGiaTriNhap(name, "Nhập tên sản phẩm");
-                String c = layGiaTriNhap(cost, "Ví dụ: 2500000");
-                String q = layGiaTriNhap(qty, "Nhập số lượng tồn (từ 0 trở lên)");
-                nameError.setText(n.trim().isEmpty() ? "Tên sản phẩm không được để trống." : " ");
-                try { if (c.isEmpty()) throw new NumberFormatException(); if (new BigDecimal(c).signum() <= 0) throw new NumberFormatException(); costError.setText(" "); }
-                catch (Exception ex) { costError.setText(c.isEmpty() ? "Nhập giá nhập lớn hơn 0." : "Giá nhập phải là số lớn hơn 0."); }
-                try { if (q.isEmpty()) throw new NumberFormatException(); if (Integer.parseInt(q) < 0) throw new NumberFormatException(); qtyError.setText(" "); }
-                catch (Exception ex) { qtyError.setText(q.isEmpty() ? "Nhập số nguyên từ 0 trở lên." : "Số lượng phải là số nguyên từ 0 trở lên."); }
-            };
-            themKiemTraTrucTiep(name, validate); themKiemTraTrucTiep(cost, validate); themKiemTraTrucTiep(qty, validate);
+			boolean any = selling.isSelected() || stopped.isSelected();
 
-            if (cats.isEmpty() || suppliers.isEmpty()) 
-                throw new IllegalStateException("Cần có danh mục và nhà cung cấp trong CSDL trước khi thêm sản phẩm.");
+			if (any && !((selling.isSelected() && isSelling) || (stopped.isSelected() && isStopped)))
+				continue;
 
-            if (JOptionPane.showConfirmDialog(this, form, "Thêm sản phẩm", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION)
-                return;
+			if (cat != null && !cat.equals(s.getMaDM()))
+				continue;
 
-            validate.run();
-            if (catsBox.getSelectedIndex() < 0 || supBox.getSelectedIndex() < 0
-                    || !nameError.getText().isBlank() && !nameError.getText().equals(" ")
-                    || !costError.getText().isBlank() && !costError.getText().equals(" ")
-                    || !qtyError.getText().isBlank() && !qtyError.getText().equals(" ")) {
-                JOptionPane.showMessageDialog(this, "Vui lòng sửa các thông tin đang báo lỗi.", "Dữ liệu chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
+			if (!q.isEmpty() && !s.getMaSP().toLowerCase(Locale.ROOT).contains(q)
+					&& !s.getTenSP().toLowerCase(Locale.ROOT).contains(q))
+				continue;
 
-            String dm = catsBox.getSelectedItem().toString(), ncc = supBox.getSelectedItem().toString();
-            String ma = code.getText().trim();
-            ////////////////////////////////
-            SanPham s = new SanPham(
-            	    ma,
-            	    layGiaTriNhap(name, "Nhập tên sản phẩm").trim(),
-            	    new BigDecimal(layGiaTriNhap(cost, "Ví dụ: 2500000")),
-            	    Integer.parseInt(layGiaTriNhap(qty, "Nhập số lượng tồn (từ 0 trở lên)")),
-            	    layGiaTriNhap(spec, "Nhập thông số kỹ thuật").trim(),
-            	    active.isSelected(),
-            	    null,
-            	    dm.split(" \\|")[0],
-            	    ncc.split(" \\|")[0]
-            	);
+			String status = isStopped ? "Ngừng kinh doanh" : isOut ? "Hết hàng" : isLow ? "Sắp hết" : "Đang kinh doanh";
+			model.addRow(new Object[] { s.getMaSP(), s.getTenSP(), s.getTenDanhMuc(), dinhDangTien(nf, s.getGiaBan()),
+					dinhDangTien(nf, s.getDonGiaNhap()), s.getSoLuongTon(), status, "Xem" });
+		}
+	}
 
-            	if (selectedImage[0] != null) {
-            	    String imagePath = luuAnhSanPham(selectedImage[0], ma);
-            	    s.setDuongDanAnh(imagePath);
-            	}
+	private String dinhDangTien(NumberFormat f, BigDecimal n) {
+		return n == null ? "—" : f.format(n);
+	}
 
-            	controller.themSanPham(s);
-            	/////////////////////////////
-            String message = "Đã thêm sản phẩm. Giá bán được tính theo tỷ lệ lợi nhuận danh mục.";
-            if (selectedImage[0] != null) {
-                try { luuAnhSanPham(selectedImage[0], ma); }
-                catch (Exception imageError) { message += "\nKhông lưu được ảnh: " + imageError.getMessage(); }
-            }
-            JOptionPane.showMessageDialog(this, message);
-            taiDanhSach();
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể thêm sản phẩm", JOptionPane.ERROR_MESSAGE);
-        }
-    }
+	private void hienChiTietSanPham(SanPham sp) {
+		JLabel anh = taoKhungAnhSanPham();
+		hienAnhSanPham(anh, timAnhSanPham(sp));
 
-    private JTextField taoOCoGoiY(String hint) {
-        JTextField field = new JTextField(hint);
-        field.setForeground(new Color(145, 95, 48));
-        field.putClientProperty("hint", hint);
-        field.addFocusListener(new java.awt.event.FocusAdapter() {
-            public void focusGained(java.awt.event.FocusEvent e) {
-                if (field.getText().equals(hint)) { field.setText(""); field.setForeground(ink); }
-            }
-            public void focusLost(java.awt.event.FocusEvent e) {
-                if (field.getText().isBlank()) { field.setText(hint); field.setForeground(new Color(145,95,48)); }
-            }
-        });
-        return field;
-    }
+		JPanel form = new JPanel(new GridBagLayout());
+		themDongSanPham(form, "Danh mục", oChiTiet(sp.getTenDanhMuc()));
+		themDongSanPham(form, "Thuế theo danh mục", new JLabel(thongTinThue(sp)));
+		themDongSanPham(form, "Mã sản phẩm", oChiTiet(sp.getMaSP()));
+		themDongSanPham(form, "Tên sản phẩm", oChiTiet(sp.getTenSP()));
+		themDongSanPham(form, "Nhà cung cấp",
+				oChiTiet(sp.getNhaCungCap() == null ? null : sp.getNhaCungCap().getTenNCC()));
+		themDongSanPham(form, "Giá nhập", oChiTiet(tienSanPham(sp.getDonGiaNhap())));
+		themDongSanPham(form, "Giá bán (đã gồm VAT)", nhanGiaBan(tienSanPham(sp.getGiaBan())));
+		themDongSanPham(form, "Số lượng tồn", oChiTiet(String.valueOf(sp.getSoLuongTon())));
+		themDongSanPham(form, "Thông số kỹ thuật", new JScrollPane(oThongSo(sp.getThongSoKyThuat(), false)));
+		themDongSanPham(form, "Trạng thái",
+				new JLabel(sp.isTrangThaiSanPham() ? "Đang kinh doanh" : "Ngừng kinh doanh"));
+		themDongSanPham(form, "Serial/IMEI", new JLabel(sp.isQuanLySerial() ? "Có quản lý" : "Không yêu cầu"));
 
-    private String layGiaTriNhap(JTextField field, String hint) { return field.getText().equals(hint) ? "" : field.getText(); }
+		JOptionPane.showOptionDialog(this, taoNoiDungSanPham(anh, null, form), "Xem sản phẩm",
+				JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, new String[] { "Đóng" }, "Đóng");
+	}
 
-    private JLabel taoNhanLoi() { JLabel label = new JLabel(" "); label.setForeground(new Color(178,63,48)); label.setFont(new Font("Arial",Font.PLAIN,11)); return label; }
+	private JPanel taoNoiDungSanPham(JLabel anh, JButton chonAnh, JPanel form) {
+		JPanel cotAnh = new JPanel(new BorderLayout(0, 9));
+		cotAnh.setOpaque(false);
+		cotAnh.add(anh, BorderLayout.CENTER);
+		if (chonAnh != null)
+			cotAnh.add(chonAnh, BorderLayout.SOUTH);
 
-    private void themKiemTraTrucTiep(JTextField field, Runnable validation) {
-        field.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) { validation.run(); }
-            public void removeUpdate(DocumentEvent e) { validation.run(); }
-            public void changedUpdate(DocumentEvent e) { validation.run(); }
-        });
-    }
+		JPanel noiDung = new JPanel(new BorderLayout(20, 0));
+		noiDung.setBorder(new EmptyBorder(10, 10, 10, 10));
+		noiDung.add(cotAnh, BorderLayout.WEST);
+		noiDung.add(form, BorderLayout.CENTER);
+		return noiDung;
+	}
 
-    private String phatSinhMaSanPhamTheoDanhMuc(String maDM) throws Exception {
-        Map<String,String> prefixes = new HashMap<String,String>();
-        prefixes.put("DM001","TL"); prefixes.put("DM002","MG"); prefixes.put("DM003","GD");
-        prefixes.put("DM004","ML"); prefixes.put("DM005","DT"); prefixes.put("DM006","PK");
-        String prefix = prefixes.get(maDM);
-        if (prefix == null) {
-            String normalized = maDM.replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
-            prefix = (normalized + "XX").substring(0, 2);
-        }
-        int max = 0;
-        for (SanPham product : controller.getAll()) {
-            String code = product.getMaSP();
-            if (code != null && code.startsWith(prefix) && code.length() > 2) {
-                try { max = Math.max(max, Integer.parseInt(code.substring(2))); } catch (NumberFormatException ignored) { }
-            }
-        }
-        return prefix + String.format(Locale.ROOT, "%05d", max + 1);
-    }
+	private void themDongSanPham(JPanel form, String ten, JComponent oNhap) {
+		GridBagConstraints viTri = new GridBagConstraints();
+		viTri.gridx = 0;
+		viTri.gridy = form.getComponentCount() / 2;
+		viTri.anchor = GridBagConstraints.LINE_START;
+		viTri.insets = new Insets(3, 0, 3, 14);
+		JLabel nhan = new JLabel(ten);
+		nhan.setFont(nhan.getFont().deriveFont(Font.BOLD, 14f));
+		form.add(nhan, viTri);
+		viTri.gridx = 1;
+		viTri.weightx = 1;
+		viTri.fill = GridBagConstraints.HORIZONTAL;
+		viTri.insets = new Insets(3, 0, 3, 0);
+		form.add(oNhap, viTri);
+	}
 
-    private String luuAnhSanPham(File source, String maSP) throws Exception {
-        String extension = source.getName().lastIndexOf('.') >= 0
-            ? source.getName().substring(source.getName().lastIndexOf('.'))
-            : ".png";
+	private JTextField oChiTiet(String text) {
+		JTextField field = new JTextField(text == null || text.isBlank() ? "—" : text, 25);
+		field.setEditable(false);
+		return field;
+	}
 
-        File folder = new File("images", "products");
+	private JTextArea oThongSo(String text, boolean choSua) {
+		JTextArea oNhap = new JTextArea(text == null ? "" : text, 2, 25);
+		oNhap.setLineWrap(true);
+		oNhap.setWrapStyleWord(true);
+		oNhap.setEditable(choSua);
+		return oNhap;
+	}
 
-        if (!folder.exists() && !folder.mkdirs()) {
-            throw new IllegalStateException(
-                "Không tạo được thư mục ảnh sản phẩm."
-            );
-        }
+	private JLabel nhanGiaBan(String text) {
+		JLabel nhan = new JLabel(text);
+		nhan.setFont(nhan.getFont().deriveFont(Font.BOLD, 16f));
+		nhan.setForeground(GiaoDienChung.ACCENT_DARK);
+		return nhan;
+	}
 
-        File destination = new File(folder, maSP + extension);
+	private String tienSanPham(BigDecimal value) {
+		return value == null ? "—"
+				: NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN")).format(value) + " đ";
+	}
 
-        Files.copy(
-            source.toPath(),
-            destination.toPath(),
-            StandardCopyOption.REPLACE_EXISTING
-        );
+	private JLabel taoKhungAnhSanPham() {
+		JLabel anh = new JLabel("Chưa có ảnh", SwingConstants.CENTER);
+		anh.setOpaque(true);
+		anh.setBackground(Color.WHITE);
+		anh.setPreferredSize(new Dimension(250, 285));
+		anh.setBorder(BorderFactory.createLineBorder(GiaoDienChung.BORDER));
+		return anh;
+	}
 
-        return "images/products/" + maSP + extension;
-    }
-    
-    private class BoChinhSuaNutXemSanPham extends AbstractCellEditor implements TableCellEditor { 
-        public Object getCellEditorValue() {
-            return "Xem";
-        } 
-        
-        public Component getTableCellEditorComponent(JTable t, Object value, boolean selected, int row, int column) {
-            int i = t.convertRowIndexToModel(row);
-            if (i >= 0 && i < all.size()) 
-                hienChiTietSanPham(all.get(i));
-                
-            SwingUtilities.invokeLater(() -> fireEditingStopped());
-            return new JLabel("Xem");
-        }
-    }
-    
-    private static class BoVeDongXenKe extends DefaultTableCellRenderer {
-        public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int c) {
-            super.getTableCellRendererComponent(t, v, s, f, r, c);
-            setBorder(new EmptyBorder(0, 8, 0, 8));
-            setBackground(r % 2 == 0 ? Color.WHITE : new Color(238, 240, 243));
-            
-            if (s) {
-                setBackground(t.getSelectionBackground());
-                // Nếu ô đang được chọn thì dùng màu nền chọn của bảng
-            } else {
-                setBackground(r % 2 == 0
-                        ? Color.WHITE
-                        : new Color(238, 240, 243));
-                // Nếu chưa chọn thì dùng màu nền xen kẽ
-            }
+	private boolean hienAnhSanPham(JLabel khung, File file) {
+		khung.setIcon(null);
+		khung.setText("Chưa có ảnh");
+		if (file == null)
+			return false;
 
-            setForeground(Color.BLACK);
-            // Luôn giữ màu chữ đen, kể cả khi chọn dòng
-            
-            return this;
-        }
-    }
+		ImageIcon anh = new ImageIcon(file.getAbsolutePath());
+		if (anh.getIconWidth() <= 0 || anh.getIconHeight() <= 0) {
+			khung.setText("Không đọc được ảnh");
+			return false;
+		}
+		double tyLe = Math.min(228d / anh.getIconWidth(), 266d / anh.getIconHeight());
+		Image scaled = anh.getImage().getScaledInstance(Math.max(1, (int) (anh.getIconWidth() * tyLe)),
+				Math.max(1, (int) (anh.getIconHeight() * tyLe)), Image.SCALE_SMOOTH);
+		khung.setText("");
+		khung.setIcon(new ImageIcon(scaled));
+		return true;
+	}
+
+	private String thongTinThue(SanPham s) {
+		if (s.getMaThue() == null || s.getMaThue().trim().isEmpty())
+			return "Chưa gán thuế";
+		String rate = s.getPhanTramThue() == null ? "?" : s.getPhanTramThue().stripTrailingZeros().toPlainString();
+		return s.getMaThue() + " - " + s.getTenThue() + " (" + rate + "%)";
+	}
+
+	private String thongTinThue(String[] category) {
+		if (category.length < 5 || category[2] == null)
+			return "Danh mục chưa gán thuế";
+		return category[2] + " - " + category[3] + " (" + category[4] + "%)";
+	}
+
+	private void moQuanLyDanhMuc() {
+		Window cha = SwingUtilities.getWindowAncestor(this);
+		JDialog dialog = new JDialog(cha, "Quản lý danh mục", Dialog.ModalityType.APPLICATION_MODAL);
+		dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+		DanhMucNhaCungCapUI noiDung = new DanhMucNhaCungCapUI(true, this::taiDanhSach);
+
+		JButton ganThue = new JButton("Gán thuế hàng loạt");
+		ganThue.addActionListener(e -> {
+			quanLyDanhMucVaThue(dialog);
+			noiDung.taiDanhSach();
+		});
+		JButton dong = new JButton("Đóng");
+		dong.addActionListener(e -> dialog.dispose());
+		JPanel thanhNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 8));
+		thanhNut.add(ganThue);
+		thanhNut.add(dong);
+
+		dialog.add(noiDung, BorderLayout.CENTER);
+		dialog.add(thanhNut, BorderLayout.SOUTH);
+		dialog.setSize(860, 520);
+		dialog.setLocationRelativeTo(this);
+		dialog.setVisible(true);
+	}
+
+	private void quanLyDanhMucVaThue(Component cha) {
+		try {
+			cats = controller.getDanhMuc();
+			List<Thue> taxes = controller.getThueApDung();
+			if (taxes.isEmpty())
+				throw new IllegalStateException("CSDL chưa có mức thuế 8% hoặc 10%.");
+			List<ThueLuaChon> taxOptions = new ArrayList<ThueLuaChon>();
+			for (Thue t : taxes)
+				taxOptions.add(new ThueLuaChon(t.getMaThue(), t.getTenThue(), t.getPhanTram()));
+			String[] columns = { "Mã danh mục", "Tên danh mục", "Chọn thuế từ CSDL" };
+			DefaultTableModel taxModel = new DefaultTableModel(columns, 0) {
+				public boolean isCellEditable(int row, int column) {
+					return column == 2;
+				}
+			};
+			for (String[] d : cats) {
+				ThueLuaChon selected = null;
+				for (ThueLuaChon option : taxOptions) {
+					if (d[2] != null && d[2].equals(option.maThue)) {
+						selected = option;
+						break;
+					}
+				}
+				if (selected == null && d[4] != null) {
+					BigDecimal currentRate = new BigDecimal(d[4]);
+					for (ThueLuaChon option : taxOptions)
+						if (currentRate.compareTo(option.phanTram) == 0) {
+							selected = option;
+							break;
+						}
+				}
+				taxModel.addRow(new Object[] { d[0], d[1], selected });
+			}
+			JTable taxTable = new JTable(taxModel);
+			JComboBox<ThueLuaChon> taxChoices = new JComboBox<ThueLuaChon>();
+			for (ThueLuaChon option : taxOptions)
+				taxChoices.addItem(option);
+			taxTable.getColumnModel().getColumn(2).setCellEditor(new DefaultCellEditor(taxChoices));
+			taxTable.setRowHeight(30);
+			taxTable.getColumnModel().getColumn(0).setPreferredWidth(100);
+			taxTable.getColumnModel().getColumn(1).setPreferredWidth(150);
+			taxTable.getColumnModel().getColumn(2).setPreferredWidth(330);
+			JPanel content = new JPanel(new BorderLayout(0, 8));
+			content.add(new JLabel("Chọn thuế có sẵn trong CSDL cho từng danh mục (mã, tên và phần trăm thuế)."),
+					BorderLayout.NORTH);
+			content.add(new JScrollPane(taxTable), BorderLayout.CENTER);
+			content.setPreferredSize(new Dimension(700, Math.min(360, 90 + cats.size() * 32)));
+			int choice = JOptionPane.showConfirmDialog(cha, content, "Quản lý danh mục và thuế",
+					JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+			if (choice != JOptionPane.OK_OPTION)
+				return;
+			if (taxTable.isEditing())
+				taxTable.getCellEditor().stopCellEditing();
+
+			Map<String, String> updatedTaxes = new LinkedHashMap<String, String>();
+			for (int i = 0; i < cats.size(); i++) {
+				String[] d = cats.get(i);
+				ThueLuaChon selected = (ThueLuaChon) taxModel.getValueAt(i, 2);
+				if (selected != null && !selected.maThue.equals(d[2]))
+					updatedTaxes.put(d[0], selected.maThue);
+			}
+			for (Map.Entry<String, String> update : updatedTaxes.entrySet())
+				controller.ganThueChoDanhMuc(update.getKey(), update.getValue());
+			taiDanhSach();
+			JOptionPane.showMessageDialog(cha, "Đã cập nhật mức thuế.");
+		} catch (Exception ex) {
+			JOptionPane.showMessageDialog(cha, ex.getMessage(), "Không thể quản lý danh mục",
+					JOptionPane.ERROR_MESSAGE);
+		}
+	}
+
+	private static class ThueLuaChon {
+		private final String maThue;
+		private final String tenThue;
+		private final BigDecimal phanTram;
+
+		private ThueLuaChon(String maThue, String tenThue, BigDecimal phanTram) {
+			this.maThue = maThue;
+			this.tenThue = tenThue;
+			this.phanTram = phanTram;
+		}
+
+		public String toString() {
+			String rate = phanTram == null ? "?" : phanTram.stripTrailingZeros().toPlainString();
+			return maThue + " | " + tenThue + " (" + rate + "%)";
+		}
+	}
+
+	private void suaSanPhamDangChon() {
+		int selectedRow = table.getSelectedRow();
+		if (selectedRow < 0) {
+			JOptionPane.showMessageDialog(this, "Chọn sản phẩm cần sửa trong bảng.", "Chưa chọn sản phẩm",
+					JOptionPane.INFORMATION_MESSAGE);
+			return;
+		}
+		String maSP = String.valueOf(model.getValueAt(table.convertRowIndexToModel(selectedRow), 0));
+		SanPham sp = all.stream().filter(item -> maSP.equals(item.getMaSP())).findFirst().orElse(null);
+		if (sp == null)
+			return;
+
+		try {
+			List<DanhMucSanPham> danhMuc = controller.layDanhSachDanhMuc();
+			List<String[]> suppliers = controller.getNhaCungCap();
+			JComboBox<DanhMucSanPham> catBox = new JComboBox<>();
+			for (DanhMucSanPham dm : danhMuc)
+				catBox.addItem(dm);
+			DefaultListCellRenderer catRenderer = new DefaultListCellRenderer();
+			catBox.setRenderer((list, value, index, selected, focus) -> catRenderer.getListCellRendererComponent(list,
+					value == null ? "Chọn danh mục" : value.getMaDM() + " | " + value.getTenDM(), index, selected,
+					focus));
+			catBox.setSelectedItem(
+					danhMuc.stream().filter(dm -> dm.getMaDM().equals(sp.getMaDM())).findFirst().orElse(null));
+
+			JComboBox<String> supBox = new JComboBox<>();
+			int selectedSupplier = -1;
+			for (int i = 0; i < suppliers.size(); i++) {
+				String[] ncc = suppliers.get(i);
+				supBox.addItem(ncc[0] + " | " + ncc[1]);
+				if (ncc[0].equals(sp.getMaNCC()))
+					selectedSupplier = i;
+			}
+			supBox.setSelectedIndex(selectedSupplier);
+
+			JTextField ten = new JTextField(sp.getTenSP(), 25);
+			JTextField giaNhap = new JTextField(sp.getDonGiaNhap() == null ? "" : sp.getDonGiaNhap().toPlainString(),
+					25);
+			JTextField ton = new JTextField(String.valueOf(sp.getSoLuongTon()), 25);
+			JTextArea thongSo = oThongSo(sp.getThongSoKyThuat(), true);
+			JCheckBox trangThai = new JCheckBox("Đang kinh doanh", sp.isTrangThaiSanPham());
+			JLabel thue = new JLabel();
+			JLabel giaHienTai = nhanGiaBan(tienSanPham(sp.getGiaBan()));
+			JLabel giaKhiLuu = nhanGiaBan("—");
+			Runnable capNhatGia = () -> {
+				DanhMucSanPham dm = (DanhMucSanPham) catBox.getSelectedItem();
+				capNhatGiaBanDuKien(giaKhiLuu, giaNhap.getText(), dm);
+			};
+			themKiemTraTrucTiep(giaNhap, capNhatGia);
+			Runnable doiDanhMuc = () -> {
+				DanhMucSanPham dm = (DanhMucSanPham) catBox.getSelectedItem();
+				Thue mucThue = dm == null ? null : dm.getThue();
+				thue.setText(mucThue == null || mucThue.getPhanTram() == null ? "Chưa gán thuế"
+						: mucThue.getPhanTram().stripTrailingZeros().toPlainString() + "%");
+				capNhatGia.run();
+			};
+			catBox.addActionListener(e -> doiDanhMuc.run());
+			doiDanhMuc.run();
+
+			JLabel anh = taoKhungAnhSanPham();
+			File anhHienTai = timAnhSanPham(sp);
+			hienAnhSanPham(anh, anhHienTai);
+			File[] anhChon = new File[1];
+			JButton chonAnh = taoNut("Chọn ảnh...", new Color(238, 240, 243), ink);
+			chonAnh.addActionListener(e -> {
+				JFileChooser chooser = new JFileChooser();
+				chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Ảnh PNG, JPG, JPEG, GIF",
+						"png", "jpg", "jpeg", "gif"));
+				if (chooser.showOpenDialog(anh) != JFileChooser.APPROVE_OPTION)
+					return;
+				File file = chooser.getSelectedFile();
+				if (hienAnhSanPham(anh, file)) {
+					anhChon[0] = file;
+				} else {
+					hienAnhSanPham(anh, anhChon[0] == null ? anhHienTai : anhChon[0]);
+					JOptionPane.showMessageDialog(anh, "Không đọc được tệp ảnh này.");
+				}
+			});
+
+			JPanel form = new JPanel(new GridBagLayout());
+			themDongSanPham(form, "Danh mục *", catBox);
+			themDongSanPham(form, "Thuế theo danh mục", thue);
+			themDongSanPham(form, "Mã sản phẩm", oChiTiet(maSP));
+			themDongSanPham(form, "Tên sản phẩm *", ten);
+			themDongSanPham(form, "Nhà cung cấp *", supBox);
+			themDongSanPham(form, "Giá nhập *", giaNhap);
+			themDongSanPham(form, "Số lượng tồn *", ton);
+			themDongSanPham(form, "Thông số kỹ thuật", new JScrollPane(thongSo));
+			themDongSanPham(form, "Trạng thái", trangThai);
+			themDongSanPham(form, "Giá bán hiện tại (đã gồm VAT)", giaHienTai);
+			themDongSanPham(form, "Giá bán khi lưu (đã gồm VAT)", giaKhiLuu);
+
+			JPanel noiDung = taoNoiDungSanPham(anh, chonAnh, form);
+			String[] nut = { "Lưu thay đổi", "Hủy" };
+			while (JOptionPane.showOptionDialog(this, noiDung, "Sửa sản phẩm", JOptionPane.DEFAULT_OPTION,
+					JOptionPane.PLAIN_MESSAGE, null, nut, nut[0]) == 0) {
+				try {
+					DanhMucSanPham dm = (DanhMucSanPham) catBox.getSelectedItem();
+					int viTriNcc = supBox.getSelectedIndex();
+					if (dm == null || viTriNcc < 0 || ten.getText().isBlank()) {
+						throw new IllegalArgumentException("Vui lòng nhập tên và chọn danh mục, nhà cung cấp.");
+					}
+					SanPham updated = new SanPham(maSP, ten.getText().trim(), docGiaNhap(giaNhap.getText()),
+							Integer.parseInt(ton.getText().trim()), thongSo.getText().trim(), trangThai.isSelected(),
+							null, sp.getDuongDanAnh(), dm, controller.layNhaCungCap(suppliers.get(viTriNcc)[0]),
+							sp.isQuanLySerial());
+					if (!controller.capNhat(updated)) {
+						throw new IllegalStateException("Không lưu được sản phẩm.");
+					}
+					String thongBao = "Đã cập nhật sản phẩm.";
+					if (anhChon[0] != null) {
+						try {
+							String path = controller.luuAnhSanPham(anhChon[0], maSP);
+							if (!controller.capNhatDuongDanAnh(maSP, path)) {
+								throw new IllegalStateException("Không cập nhật được đường dẫn ảnh.");
+							}
+						} catch (Exception ex) {
+							thongBao += "\nẢnh chưa được cập nhật: " + ex.getMessage();
+						}
+					}
+					JOptionPane.showMessageDialog(this, thongBao);
+					taiDanhSach();
+					return;
+				} catch (NumberFormatException ex) {
+					JOptionPane.showMessageDialog(this, "Giá nhập phải là số và số lượng tồn phải là số nguyên.",
+							"Dữ liệu chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
+				} catch (Exception ex) {
+					JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể sửa sản phẩm",
+							JOptionPane.ERROR_MESSAGE);
+				}
+			}
+		} catch (Exception ex) {
+			JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể mở cửa sổ sửa sản phẩm",
+					JOptionPane.ERROR_MESSAGE);
+		}
+	}
+
+	private void capNhatGiaBanDuKien(JLabel nhan, String giaNhap, DanhMucSanPham danhMuc) {
+		if (danhMuc == null || giaNhap.isBlank()) {
+			nhan.setText("—");
+			return;
+		}
+		try {
+			nhan.setText(tienSanPham(controller.tinhGiaBanTheoDanhMuc(docGiaNhap(giaNhap), danhMuc)));
+		} catch (IllegalArgumentException ex) {
+			nhan.setText(ex instanceof NumberFormatException ? "Giá nhập không hợp lệ" : ex.getMessage());
+		}
+	}
+
+	private BigDecimal docGiaNhap(String text) {
+		BigDecimal giaNhap = new BigDecimal(text.trim());
+		if (giaNhap.signum() <= 0)
+			throw new IllegalArgumentException("Giá nhập phải lớn hơn 0.");
+		return giaNhap;
+	}
+
+	private File timAnhSanPham(SanPham sp) {
+		String path = sp.getDuongDanAnh();
+		File anhDaLuu = path == null || path.isBlank() ? null : new File(path);
+		if (anhDaLuu != null && anhDaLuu.isFile())
+			return anhDaLuu;
+		File thuMuc = new File(System.getProperty("user.dir", "."));
+		for (int i = 0; thuMuc != null && i < 8; i++, thuMuc = thuMuc.getParentFile()) {
+			File images = new File(thuMuc, "images");
+			if (anhDaLuu != null) {
+				File theoDuongDan = new File(thuMuc, path);
+				if (!anhDaLuu.isAbsolute() && theoDuongDan.isFile())
+					return theoDuongDan;
+				File theoTen = new File(new File(images, "products"), anhDaLuu.getName());
+				if (theoTen.isFile())
+					return theoTen;
+			}
+			if (sp.getTenSP() != null) {
+				File anhMau = new File(new File(images, "anhSP"), sp.getTenSP() + ".png");
+				if (anhMau.isFile())
+					return anhMau;
+			}
+		}
+		return null;
+	}
+
+	private void themSanPham() {
+		try {
+			JComboBox<String> catsBox = new JComboBox<String>();
+			for (String[] d : cats)
+				catsBox.addItem(d[0] + " | " + d[1]);
+			List<String[]> suppliers = controller.getNhaCungCap();
+			JComboBox<String> supBox = new JComboBox<String>();
+			for (String[] n : suppliers)
+				supBox.addItem(n[0] + " | " + n[1]);
+
+			JTextField code = new JTextField("Chọn danh mục để sinh mã");
+			code.setEditable(false);
+			JTextField name = taoOCoGoiY("Nhập tên sản phẩm");
+			JTextField cost = taoOCoGoiY("Ví dụ: 2500000");
+			JTextField qty = taoOCoGoiY("Nhập số lượng tồn (từ 0 trở lên)");
+			JTextField spec = taoOCoGoiY("Nhập thông số kỹ thuật");
+			JLabel taxInfo = new JLabel("Chọn danh mục để xem thuế áp dụng");
+			JLabel nameError = taoNhanLoi(), costError = taoNhanLoi(), qtyError = taoNhanLoi(),
+					codeError = taoNhanLoi();
+			JLabel imageLabel = new JLabel("Chưa chọn ảnh");
+			final File[] selectedImage = new File[1];
+			JButton chooseImage = taoNut("Chọn ảnh...", new Color(238, 240, 243), ink);
+			chooseImage.addActionListener(e -> {
+				JFileChooser chooser = new JFileChooser();
+				chooser.setDialogTitle("Chọn ảnh sản phẩm");
+				if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+					selectedImage[0] = chooser.getSelectedFile();
+					imageLabel.setText(selectedImage[0].getName());
+				}
+			});
+
+			JPanel form = new JPanel(new GridLayout(0, 2, 8, 5));
+			form.add(new JLabel("Danh mục * (chọn trước)"));
+			form.add(catsBox);
+			form.add(new JLabel("Thuế theo danh mục"));
+			form.add(taxInfo);
+			form.add(new JLabel("Mã sản phẩm (tự sinh)"));
+			form.add(code);
+			form.add(new JLabel("Tên sản phẩm *"));
+			form.add(name);
+			form.add(new JLabel(""));
+			form.add(nameError);
+			form.add(new JLabel("Giá nhập *"));
+			form.add(cost);
+			form.add(new JLabel(""));
+			form.add(costError);
+			form.add(new JLabel("Số lượng tồn *"));
+			form.add(qty);
+			form.add(new JLabel(""));
+			form.add(qtyError);
+			form.add(new JLabel("Nhà cung cấp *"));
+			form.add(supBox);
+			form.add(new JLabel("Thông số kỹ thuật"));
+			form.add(spec);
+			form.add(new JLabel("Ảnh sản phẩm"));
+			JPanel imagePicker = new JPanel(new BorderLayout(8, 0));
+			imagePicker.add(chooseImage, BorderLayout.WEST);
+			imagePicker.add(imageLabel, BorderLayout.CENTER);
+			form.add(imagePicker);
+			JCheckBox active = new JCheckBox("Đang kinh doanh", true);
+			form.add(new JLabel("Trạng thái"));
+			form.add(active);
+
+			catsBox.setSelectedIndex(-1);
+			supBox.setSelectedIndex(-1);
+			code.setEnabled(false);
+			name.setEnabled(false);
+			cost.setEnabled(false);
+			qty.setEnabled(false);
+			spec.setEnabled(false);
+			supBox.setEnabled(false);
+			active.setEnabled(false);
+			chooseImage.setEnabled(false);
+			catsBox.addActionListener(e -> {
+				boolean selected = catsBox.getSelectedIndex() >= 0;
+				code.setEnabled(selected);
+				name.setEnabled(selected);
+				cost.setEnabled(selected);
+				qty.setEnabled(selected);
+				spec.setEnabled(selected);
+				supBox.setEnabled(selected);
+				active.setEnabled(selected);
+				chooseImage.setEnabled(selected);
+				if (selected) {
+					try {
+						String[] selectedCategory = cats.get(catsBox.getSelectedIndex());
+						String maDM = selectedCategory[0];
+						taxInfo.setText(thongTinThue(selectedCategory));
+						code.setText(phatSinhMaSanPhamTheoDanhMuc(maDM));
+						codeError.setText(" ");
+					} catch (Exception ex) {
+						code.setText("");
+						codeError.setText("Không sinh được mã: " + ex.getMessage());
+					}
+				} else {
+					taxInfo.setText("Chọn danh mục để xem thuế áp dụng");
+				}
+			});
+
+			Runnable validate = () -> {
+				String n = layGiaTriNhap(name, "Nhập tên sản phẩm");
+				String c = layGiaTriNhap(cost, "Ví dụ: 2500000");
+				String q = layGiaTriNhap(qty, "Nhập số lượng tồn (từ 0 trở lên)");
+				nameError.setText(n.trim().isEmpty() ? "Tên sản phẩm không được để trống." : " ");
+				try {
+					if (c.isEmpty())
+						throw new NumberFormatException();
+					if (new BigDecimal(c).signum() <= 0)
+						throw new NumberFormatException();
+					costError.setText(" ");
+				} catch (Exception ex) {
+					costError.setText(c.isEmpty() ? "Nhập giá nhập lớn hơn 0." : "Giá nhập phải là số lớn hơn 0.");
+				}
+				try {
+					if (q.isEmpty())
+						throw new NumberFormatException();
+					if (Integer.parseInt(q) < 0)
+						throw new NumberFormatException();
+					qtyError.setText(" ");
+				} catch (Exception ex) {
+					qtyError.setText(
+							q.isEmpty() ? "Nhập số nguyên từ 0 trở lên." : "Số lượng phải là số nguyên từ 0 trở lên.");
+				}
+			};
+			themKiemTraTrucTiep(name, validate);
+			themKiemTraTrucTiep(cost, validate);
+			themKiemTraTrucTiep(qty, validate);
+
+			if (cats.isEmpty() || suppliers.isEmpty())
+				throw new IllegalStateException("Cần có danh mục và nhà cung cấp trong CSDL trước khi thêm sản phẩm.");
+
+			if (JOptionPane.showConfirmDialog(this, form, "Thêm sản phẩm", JOptionPane.OK_CANCEL_OPTION,
+					JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION)
+				return;
+
+			validate.run();
+			if (catsBox.getSelectedIndex() < 0 || supBox.getSelectedIndex() < 0
+					|| !nameError.getText().isBlank() && !nameError.getText().equals(" ")
+					|| !costError.getText().isBlank() && !costError.getText().equals(" ")
+					|| !qtyError.getText().isBlank() && !qtyError.getText().equals(" ")) {
+				JOptionPane.showMessageDialog(this, "Vui lòng sửa các thông tin đang báo lỗi.", "Dữ liệu chưa hợp lệ",
+						JOptionPane.WARNING_MESSAGE);
+				return;
+			}
+
+			String dm = catsBox.getSelectedItem().toString(), ncc = supBox.getSelectedItem().toString();
+			String ma = code.getText().trim();
+			////////////////////////////////
+			SanPham s = new SanPham(ma, layGiaTriNhap(name, "Nhập tên sản phẩm").trim(),
+					new BigDecimal(layGiaTriNhap(cost, "Ví dụ: 2500000")),
+					Integer.parseInt(layGiaTriNhap(qty, "Nhập số lượng tồn (từ 0 trở lên)")),
+					layGiaTriNhap(spec, "Nhập thông số kỹ thuật").trim(), active.isSelected(), null, null,
+					controller.layDanhMuc(dm.split(" \\|")[0]), controller.layNhaCungCap(ncc.split(" \\|")[0]), false);
+
+			if (selectedImage[0] != null) {
+				String imagePath = controller.luuAnhSanPham(selectedImage[0], ma);
+				s.setDuongDanAnh(imagePath);
+			}
+
+			controller.themSanPham(s);
+			/////////////////////////////
+			String message = "Đã thêm sản phẩm. Giá bán được tính theo tỷ lệ lợi nhuận danh mục.";
+
+			JOptionPane.showMessageDialog(this, message);
+			taiDanhSach();
+		} catch (Exception ex) {
+			JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể thêm sản phẩm", JOptionPane.ERROR_MESSAGE);
+		}
+	}
+
+	private JTextField taoOCoGoiY(String hint) {
+		JTextField field = new JTextField(hint);
+		field.setForeground(new Color(145, 95, 48));
+		field.putClientProperty("hint", hint);
+		field.addFocusListener(new java.awt.event.FocusAdapter() {
+			public void focusGained(java.awt.event.FocusEvent e) {
+				if (field.getText().equals(hint)) {
+					field.setText("");
+					field.setForeground(ink);
+				}
+			}
+
+			public void focusLost(java.awt.event.FocusEvent e) {
+				if (field.getText().isBlank()) {
+					field.setText(hint);
+					field.setForeground(new Color(145, 95, 48));
+				}
+			}
+		});
+		return field;
+	}
+
+	private String layGiaTriNhap(JTextField field, String hint) {
+		return field.getText().equals(hint) ? "" : field.getText();
+	}
+
+	private JLabel taoNhanLoi() {
+		JLabel label = new JLabel(" ");
+		label.setForeground(new Color(178, 63, 48));
+		label.setFont(new Font("Arial", Font.PLAIN, 11));
+		return label;
+	}
+
+	private void themKiemTraTrucTiep(JTextField field, Runnable validation) {
+		field.getDocument().addDocumentListener(new DocumentListener() {
+			public void insertUpdate(DocumentEvent e) {
+				validation.run();
+			}
+
+			public void removeUpdate(DocumentEvent e) {
+				validation.run();
+			}
+
+			public void changedUpdate(DocumentEvent e) {
+				validation.run();
+			}
+		});
+	}
+
+	private String phatSinhMaSanPhamTheoDanhMuc(String maDM) throws Exception {
+		Map<String, String> prefixes = new HashMap<String, String>();
+		prefixes.put("DM001", "TL");
+		prefixes.put("DM002", "MG");
+		prefixes.put("DM003", "GD");
+		prefixes.put("DM004", "ML");
+		prefixes.put("DM005", "DT");
+		prefixes.put("DM006", "PK");
+		String prefix = prefixes.get(maDM);
+		if (prefix == null) {
+			String normalized = maDM.replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
+			prefix = (normalized + "XX").substring(0, 2);
+		}
+		int max = 0;
+		for (SanPham product : all) {
+			String code = product.getMaSP();
+			if (code != null && code.startsWith(prefix) && code.length() > 2) {
+				try {
+					max = Math.max(max, Integer.parseInt(code.substring(2)));
+				} catch (NumberFormatException ignored) {
+				}
+			}
+		}
+		return prefix + String.format(Locale.ROOT, "%05d", max + 1);
+	}
+
+	private class BoChinhSuaNutXemSanPham extends AbstractCellEditor implements TableCellEditor {
+		public Object getCellEditorValue() {
+			return "Xem";
+		}
+
+		public Component getTableCellEditorComponent(JTable t, Object value, boolean selected, int row, int column) {
+			int i = t.convertRowIndexToModel(row);
+			if (i >= 0 && i < all.size())
+				hienChiTietSanPham(all.get(i));
+
+			SwingUtilities.invokeLater(() -> fireEditingStopped());
+			return new JLabel("Xem");
+		}
+	}
+
+	private static class BoVeDongXenKe extends DefaultTableCellRenderer {
+		public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int c) {
+			super.getTableCellRendererComponent(t, v, s, f, r, c);
+			setBorder(new EmptyBorder(0, 8, 0, 8));
+			setBackground(r % 2 == 0 ? Color.WHITE : new Color(238, 240, 243));
+
+			if (s) {
+				setBackground(t.getSelectionBackground());
+				// Nếu ô đang được chọn thì dùng màu nền chọn của bảng
+			} else {
+				setBackground(r % 2 == 0 ? Color.WHITE : new Color(238, 240, 243));
+				// Nếu chưa chọn thì dùng màu nền xen kẽ
+			}
+
+			setForeground(Color.BLACK);
+			// Luôn giữ màu chữ đen, kể cả khi chọn dòng
+
+			return this;
+		}
+	}
 }
-
