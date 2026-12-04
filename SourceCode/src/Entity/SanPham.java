@@ -3,122 +3,136 @@ package Entity;
 import java.math.BigDecimal;
 
 public class SanPham {
-	private String maSP, tenSP, thongSoKyThuat, maDM, maNCC, tenDanhMuc, maThue, tenThue;
+	private String maSP, tenSP, thongSoKyThuat;
 	private String duongDanAnh;
-    private BigDecimal donGiaNhap, giaBan, phanTramThue; 
-    private int soLuongTon; 
-    private boolean trangThaiSanPham;
-    
-    public SanPham() {}
-    
-    public SanPham(String ma, String ten, BigDecimal giaNhap, int ton, String thongSo, boolean trangThai, BigDecimal giaBan, String maDM, String maNCC) {
-        this.maSP = ma; 
-        this.tenSP = ten; 
-        this.donGiaNhap = giaNhap; 
-        this.soLuongTon = ton; 
-        this.thongSoKyThuat = thongSo; 
-        this.trangThaiSanPham = trangThai; 
-        this.giaBan = giaBan; 
-        this.maDM = maDM; 
-        this.maNCC = maNCC;
-    }
-    
-    public String getDuongDanAnh() {
-        return duongDanAnh;
-    }
+	private BigDecimal donGiaNhap, giaBan;
+	private int soLuongTon;
+	private boolean trangThaiSanPham;
+	private DanhMucSanPham danhMuc;
+	private NhaCungCap nhaCungCap;
+	private boolean quanLySerial;
 
-    public void setDuongDanAnh(String duongDanAnh) {
-        this.duongDanAnh = duongDanAnh;
-    }
-    
-    public String getMaSP() {
-        return maSP;
-    } 
-    
-    public void setMaSP(String v) {
-        maSP = v;
-    } 
-    
-    public String getTenSP() {
-        return tenSP;
-    } 
-    
-    public void setTenSP(String v) {
-        tenSP = v;
-    } 
-    
-    public BigDecimal getDonGiaNhap() {
-        return donGiaNhap;
-    } 
-    
-    public void setDonGiaNhap(BigDecimal v) {
-        donGiaNhap = v;
-    } 
-    
-    public int getSoLuongTon() {
-        return soLuongTon;
-    } 
-    
-    public void setSoLuongTon(int v) {
-        soLuongTon = v;
-    } 
-    
-    public String getThongSoKyThuat() {
-        return thongSoKyThuat;
-    } 
-    
-    public void setThongSoKyThuat(String v) {
-        thongSoKyThuat = v;
-    } 
-    
-    public boolean isTrangThaiSanPham() {
-        return trangThaiSanPham;
-    } 
-    
-    public boolean getTrangThaiSanPham() {
-        return trangThaiSanPham;
-    } 
-    
-    public void setTrangThaiSanPham(boolean v) {
-        trangThaiSanPham = v;
-    } 
-    
-    public BigDecimal getGiaBan() {
-        return giaBan;
-    } 
-    
-    public void setGiaBan(BigDecimal v) {
-        giaBan = v;
-    } 
-    
-    public String getMaDM() {
-        return maDM;
-    } 
-    
-    public void setMaDM(String v) {
-        maDM = v;
-    } 
-    
-    public String getMaNCC() {
-        return maNCC;
-    } 
-    
-    public void setMaNCC(String v) {
-        maNCC = v;
-    } 
-    
-    public String getTenDanhMuc() {
-        return tenDanhMuc;
-    } 
-    
-    public void setTenDanhMuc(String v) {
-        tenDanhMuc = v;
-    }
+	public SanPham() {
+	}
 
-    public String getMaThue() { return maThue; }
-    public void setMaThue(String v) { maThue = v; }
-    public String getTenThue() { return tenThue; }
-    public void setTenThue(String v) { tenThue = v; }
-    public BigDecimal getPhanTramThue() { return phanTramThue; }
-    public void setPhanTramThue(BigDecimal v) { phanTramThue = v; }
+	public SanPham(String maSP, String tenSP, BigDecimal donGiaNhap, int soLuongTon, String thongSoKyThuat,
+			boolean trangThaiSanPham, BigDecimal giaBan, String duongDanAnh, DanhMucSanPham danhMuc,
+			NhaCungCap nhaCungCap, boolean quanLySerial) {
+		this.maSP = maSP;
+		this.tenSP = tenSP;
+		this.donGiaNhap = donGiaNhap;
+		this.soLuongTon = soLuongTon;
+		this.thongSoKyThuat = thongSoKyThuat;
+		this.trangThaiSanPham = trangThaiSanPham;
+		this.giaBan = giaBan;
+		this.duongDanAnh = duongDanAnh;
+		this.danhMuc = danhMuc;
+		this.nhaCungCap = nhaCungCap;
+		this.quanLySerial = quanLySerial;
+	}
+
+	public String getMaSP() {
+		return maSP;
+	}
+
+	public void setMaSP(String maSP) {
+		this.maSP = maSP;
+	}
+
+	public String getTenSP() {
+		return tenSP;
+	}
+
+	public void setTenSP(String tenSP) {
+		this.tenSP = tenSP;
+	}
+
+	public BigDecimal getGiaBan() {
+		return giaBan;
+	}
+
+	public void setGiaBan(BigDecimal giaBan) {
+		this.giaBan = giaBan;
+	}
+
+	public int getSoLuongTon() {
+		return soLuongTon;
+	}
+
+	public void setSoLuongTon(int soLuongTon) {
+		this.soLuongTon = soLuongTon;
+	}
+
+	public boolean isTrangThaiSanPham() {
+		return trangThaiSanPham;
+	}
+
+	public void setTrangThaiSanPham(boolean trangThaiSanPham) {
+		this.trangThaiSanPham = trangThaiSanPham;
+	}
+
+	public String getThongSoKyThuat() {
+		return thongSoKyThuat;
+	}
+
+	public String getDuongDanAnh() {
+		return duongDanAnh;
+	}
+
+	public BigDecimal getDonGiaNhap() {
+		return donGiaNhap;
+	}
+
+	public DanhMucSanPham getDanhMuc() {
+		return danhMuc;
+	}
+
+	public NhaCungCap getNhaCungCap() {
+		return nhaCungCap;
+	}
+
+	public void setDuongDanAnh(String duongDanAnh) {
+		this.duongDanAnh = duongDanAnh;
+	}
+
+	public boolean isQuanLySerial() {
+		return quanLySerial;
+	}
+
+	public String getMaDM() {
+		return danhMuc == null ? null : danhMuc.getMaDM();
+	}
+
+	public String getTenDanhMuc() {
+		return danhMuc == null ? null : danhMuc.getTenDM();
+	}
+
+	public String getMaNCC() {
+		return nhaCungCap == null ? null : nhaCungCap.getMaNCC();
+	}
+
+	private Thue layThue() {
+		return danhMuc == null ? null : danhMuc.getThue();
+	}
+
+	public String getMaThue() {
+		Thue thue = layThue();
+		return thue == null ? null : thue.getMaThue();
+	}
+
+	public String getTenThue() {
+		Thue thue = layThue();
+		return thue == null ? null : thue.getTenThue();
+	}
+
+	public BigDecimal getPhanTramThue() {
+		Thue thue = layThue();
+		return thue == null ? null : thue.getPhanTram();
+	}
+
+	@Override
+	public String toString() {
+		return tenSP == null ? "" : tenSP;
+	}
+
 }
