@@ -1,8 +1,8 @@
 package GUI;
 
 import Controller.ThongKeController;
-import Entity.SanPhamBanChay;
-import Entity.ThongKeTongQuan;
+import DTO.SanPhamBanChay;
+import DTO.ThongKeTongQuan;
 
 import javax.swing.*;
 import javax.swing.border.Border;
@@ -10,6 +10,7 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.nio.file.Paths;
 import java.sql.Date;
 import java.time.LocalDate;
@@ -44,6 +45,7 @@ public class ThongKePanel extends JPanel {
     private final JLabel soHoaDon = new JLabel("—");
     private final JLabel soSanPham = new JLabel("—");
     private final JLabel soDonHuy = new JLabel("—");
+    private final NumberFormat dinhDangTien = NumberFormat.getNumberInstance(Locale.US);
 
     private final ChartPanel bieuDoDoanhThu = new ChartPanel(false);
     private final ChartPanel bieuDoDanhMuc = new ChartPanel(true);
@@ -57,6 +59,8 @@ public class ThongKePanel extends JPanel {
         setLayout(new BorderLayout());
         setBackground(new Color(247, 248, 250));
         setBorder(new EmptyBorder(5, 5, 5, 5));
+        dinhDangTien.setMinimumFractionDigits(0);
+        dinhDangTien.setMaximumFractionDigits(0);
 
         JPanel trang = new JPanel();
         trang.setLayout(new BoxLayout(trang, BoxLayout.Y_AXIS));
@@ -78,8 +82,12 @@ public class ThongKePanel extends JPanel {
     private JPanel taoDauTrang() {
         JPanel khuVuc = new JPanel();
         khuVuc.setLayout(new BoxLayout(khuVuc, BoxLayout.Y_AXIS));
-        khuVuc.setOpaque(false);
-        khuVuc.setMaximumSize(new Dimension(Integer.MAX_VALUE, 155));
+        khuVuc.setOpaque(true);
+        khuVuc.setBackground(Color.WHITE);
+        khuVuc.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(224, 228, 233)),
+                new EmptyBorder(10, 12, 10, 12)));
+        khuVuc.setMaximumSize(new Dimension(Integer.MAX_VALUE, 230));
         khuVuc.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         timSanPham.setText(SEARCH_PROMPT);
@@ -116,11 +124,13 @@ public class ThongKePanel extends JPanel {
         khuVuc.add(dongTieuDe);
         khuVuc.add(Box.createVerticalStrut(7));
 
-        JPanel boLoc = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        JPanel boLoc = new JPanel(new BorderLayout(0, 6));
         boLoc.setOpaque(false);
         boLoc.setAlignmentX(Component.LEFT_ALIGNMENT);
-        boLoc.add(taoTruongNgay("Từ ngày", tuNgay, loiTuNgay));
-        boLoc.add(taoTruongNgay("Đến ngày", denNgay, loiDenNgay));
+        JPanel fields = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        fields.setOpaque(false);
+        fields.add(taoTruongNgay("Từ ngày", tuNgay, loiTuNgay));
+        fields.add(taoTruongNgay("Đến ngày", denNgay, loiDenNgay));
         ButtonGroup nhomKy = new ButtonGroup();
         nhomKy.add(kyTheoNgay);
         nhomKy.add(kyTheoThang);
@@ -128,9 +138,9 @@ public class ThongKePanel extends JPanel {
         kyTheoThang.setOpaque(false);
         kyTheoNgay.setForeground(INK);
         kyTheoThang.setForeground(INK);
-        boLoc.add(new JLabel("Nhóm theo:"));
-        boLoc.add(kyTheoNgay);
-        boLoc.add(kyTheoThang);
+        fields.add(new JLabel("Nhóm theo:"));
+        fields.add(kyTheoNgay);
+        fields.add(kyTheoThang);
 
         JButton capNhat = new JButton("↻ Cập nhật");
         capNhat.setForeground(Color.WHITE);
@@ -138,11 +148,28 @@ public class ThongKePanel extends JPanel {
         capNhat.setOpaque(true);
         capNhat.setBorderPainted(false);
         JButton xuat = new JButton("Xuất CSV");
-        boLoc.add(capNhat);
-        boLoc.add(xuat);
+        JButton xoaLoc = new JButton("Xóa lọc");
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
+        actions.add(xoaLoc);
+        actions.add(capNhat);
+        actions.add(xuat);
+        boLoc.add(fields, BorderLayout.CENTER);
+        boLoc.add(actions, BorderLayout.SOUTH);
         khuVuc.add(boLoc);
 
         capNhat.addActionListener(event -> taiBaoCao());
+        xoaLoc.addActionListener(event -> {
+            LocalDate today = LocalDate.now();
+            searchPromptActive = true;
+            timSanPham.setText(SEARCH_PROMPT);
+            timSanPham.setForeground(new Color(125, 130, 138));
+            tuNgay.setText(DatePickerDialog.dinhDang(today.withDayOfMonth(1)));
+            denNgay.setText(DatePickerDialog.dinhDang(today));
+            kyTheoNgay.setSelected(true);
+            taiBaoCao();
+            apDungTimKiemSanPham();
+        });
         tuNgay.addActionListener(event -> taiBaoCao());
         denNgay.addActionListener(event -> taiBaoCao());
         kyTheoNgay.addActionListener(event -> taiBaoCao());
@@ -164,7 +191,7 @@ public class ThongKePanel extends JPanel {
         JLabel nhan = new JLabel(tieuDe + ":");
         nhan.setForeground(INK);
         dong.add(nhan);
-        dong.add(DatePickerDialog.taoONgay(this, truong, this::taiBaoCao));
+        dong.add(DatePickerDialog.taoONgay(this, truong, this::taiBaoCao, true));
         truong.setToolTipText("Định dạng dd/MM/yyyy");
         nhom.add(dong);
         nhom.add(loi);
@@ -179,7 +206,7 @@ public class ThongKePanel extends JPanel {
         };
     }
 
-    /** Kiểm tra định dạng, ngày tương lai và thứ tự của hai mốc ngày. */
+    /** Kiểm tra định dạng, ngày bắt đầu tương lai và thứ tự của hai mốc ngày. */
     private boolean kiemTraKhoangNgay() {
         String loiBatDau = kiemTraDinhDangNgay(tuNgay.getText());
         String loiKetThuc = kiemTraDinhDangNgay(denNgay.getText());
@@ -265,17 +292,21 @@ public class ThongKePanel extends JPanel {
         JPanel hang = new JPanel(new GridLayout(1, 2, 10, 0));
         hang.setOpaque(false);
         // Chiều rộng theo khung hiện tại để biểu đồ không tràn khỏi cửa sổ.
-        hang.setPreferredSize(new Dimension(0, 235));
-        hang.setMaximumSize(new Dimension(Integer.MAX_VALUE, 235));
+        hang.setPreferredSize(new Dimension(0, 320));
+        hang.setMaximumSize(new Dimension(Integer.MAX_VALUE, 320));
         hang.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         Border chartBorder = BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new Color(226, 230, 235)),
                 new EmptyBorder(8, 10, 8, 10));
-        bieuDoDoanhThu.setBorder(chartBorder);
-        bieuDoDanhMuc.setBorder(chartBorder);
-        hang.add(bieuDoDoanhThu);
-        hang.add(bieuDoDanhMuc);
+        for (ChartPanel bieuDo : new ChartPanel[]{bieuDoDoanhThu, bieuDoDanhMuc}) {
+            JScrollPane cuon = new JScrollPane(bieuDo);
+            cuon.setBorder(chartBorder);
+            cuon.getViewport().setBackground(Color.WHITE);
+            cuon.getHorizontalScrollBar().setUnitIncrement(120);
+            cuon.getVerticalScrollBar().setUnitIncrement(40);
+            hang.add(cuon);
+        }
         return hang;
     }
 
@@ -301,6 +332,14 @@ public class ThongKePanel extends JPanel {
         return khung;
     }
 
+    void xemHomNay() {
+        String homNay = DatePickerDialog.dinhDang(LocalDate.now());
+        tuNgay.setText(homNay);
+        denNgay.setText(homNay);
+        kyTheoNgay.setSelected(true);
+        taiBaoCao();
+    }
+
     /** Tải thẻ tổng quan, hai biểu đồ và danh sách sản phẩm theo ngày đang chọn. */
     private void taiBaoCao() {
         if (!kiemTraKhoangNgay()) return;
@@ -310,7 +349,7 @@ public class ThongKePanel extends JPanel {
             boolean theoThang = kyTheoThang.isSelected();
 
             ThongKeTongQuan tongQuan = controller.thongKe(batDau, ketThuc);
-            doanhThu.setText(tongQuan.getDoanhThu().toPlainString() + " đ");
+            doanhThu.setText(dinhDangTien.format(tongQuan.getDoanhThu()) + " đ");
             soHoaDon.setText(String.valueOf(tongQuan.getSoHoaDon()));
             soSanPham.setText(String.valueOf(tongQuan.getTongSanPhamBan()));
             soDonHuy.setText(String.valueOf(tongQuan.getSoHoaDonHuy()));
@@ -326,7 +365,7 @@ public class ThongKePanel extends JPanel {
             int thuTu = 1;
             for (SanPhamBanChay sanPham : controller.topSanPham(batDau, ketThuc)) {
                 topProductRows.add(new Object[]{thuTu++, sanPham.getMaSP(), sanPham.getTenSP(),
-                        sanPham.getSoLuongBan() + " cái", sanPham.getDoanhThu().toPlainString() + " đ"});
+                        sanPham.getSoLuongBan() + " cái", dinhDangTien.format(sanPham.getDoanhThu()) + " đ"});
             }
             apDungTimKiemSanPham();
         } catch (Exception ex) {
@@ -367,11 +406,13 @@ public class ThongKePanel extends JPanel {
         JOptionPane.showMessageDialog(this, noiDung, "Lỗi thống kê", JOptionPane.ERROR_MESSAGE);
     }
 
-    /** Vẽ biểu đồ đơn giản bằng Java2D, không cần cài thêm thư viện. */
-    private class ChartPanel extends JPanel {
+    /** Hiển thị giá trị đầy đủ và tỷ trọng, có thể cuộn khi nhiều ngày hoặc danh mục. */
+    private class ChartPanel extends JPanel implements Scrollable {
         private final boolean laBieuDoTron;
         private Map<LocalDate, BigDecimal> doanhThuTheoNgay = new LinkedHashMap<>();
         private Map<String, BigDecimal> doanhThuTheoDanhMuc = new LinkedHashMap<>();
+        private final Map<Shape, String> goiY = new LinkedHashMap<>();
+        private final NumberFormat tyLe = NumberFormat.getPercentInstance(Locale.forLanguageTag("vi-VN"));
         private boolean theoThang;
         private final Color[] mauBieuDo = {
                 BLUE, YELLOW, new Color(164, 170, 180), new Color(111, 202, 45),
@@ -381,126 +422,205 @@ public class ThongKePanel extends JPanel {
         ChartPanel(boolean laBieuDoTron) {
             this.laBieuDoTron = laBieuDoTron;
             setBackground(Color.WHITE);
+            setFont(new Font("Arial", Font.PLAIN, 13));
+            tyLe.setMinimumFractionDigits(1);
+            tyLe.setMaximumFractionDigits(1);
+            setToolTipText("");
         }
 
         void setSeries(Map<LocalDate, BigDecimal> series, boolean theoThang) {
-            this.doanhThuTheoNgay = series;
+            this.doanhThuTheoNgay = new LinkedHashMap<>(series);
             this.theoThang = theoThang;
+            revalidate();
             repaint();
         }
 
         void setCategories(Map<String, BigDecimal> categories) {
-            this.doanhThuTheoDanhMuc = categories;
+            this.doanhThuTheoDanhMuc = new LinkedHashMap<>(categories);
+            revalidate();
             repaint();
         }
 
-        @Override
-        protected void paintComponent(Graphics graphics) {
+        private String tien(BigDecimal value) {
+            return dinhDangTien.format(value) + " đ";
+        }
+
+        private String phanTram(BigDecimal value, BigDecimal tong) {
+            return tyLe.format(tong.signum() <= 0 ? BigDecimal.ZERO
+                    : value.divide(tong, 8, java.math.RoundingMode.HALF_UP));
+        }
+
+        private int rongMoiCot() {
+            FontMetrics fm = getFontMetrics(getFont().deriveFont(Font.BOLD));
+            int rong = 115;
+            for (BigDecimal soTien : doanhThuTheoNgay.values()) {
+                rong = Math.max(rong, fm.stringWidth(tien(soTien)) + 22);
+            }
+            return rong;
+        }
+
+        @Override public Dimension getPreferredSize() {
+            if (!laBieuDoTron) {
+                return new Dimension(Math.max(430, 105 + doanhThuTheoNgay.size() * rongMoiCot()), 280);
+            }
+            FontMetrics fm = getFontMetrics(getFont().deriveFont(Font.BOLD));
+            int chuThich = 250;
+            for (var muc : doanhThuTheoDanhMuc.entrySet()) {
+                chuThich = Math.max(chuThich, fm.stringWidth(muc.getKey() + " · 100,0%") + 30);
+                chuThich = Math.max(chuThich, fm.stringWidth(tien(muc.getValue())) + 30);
+            }
+            return new Dimension(215 + chuThich, Math.max(280, 92 + doanhThuTheoDanhMuc.size() * 48));
+        }
+
+        @Override protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
             Graphics2D canvas = (Graphics2D) graphics.create();
-            canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            canvas.setColor(INK);
-            canvas.setFont(new Font("Arial", Font.BOLD, 14));
-
-            String tieuDe = laBieuDoTron
-                    ? "Cơ cấu doanh thu"
-                    : (theoThang ? "Doanh thu theo tháng" : "Doanh thu theo ngày");
-            canvas.drawString(tieuDe, 12, 21);
-            if (laBieuDoTron) veBieuDoTron(canvas);
-            else veBieuDoCot(canvas);
-            canvas.dispose();
+            try {
+                goiY.clear();
+                canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                canvas.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                canvas.setColor(INK);
+                canvas.setFont(getFont().deriveFont(Font.BOLD, getFont().getSize2D() + 2));
+                canvas.drawString(laBieuDoTron ? "Cơ cấu doanh thu"
+                        : theoThang ? "Doanh thu theo tháng" : "Doanh thu theo ngày", 14, 24);
+                canvas.setFont(getFont());
+                canvas.setColor(new Color(105, 111, 119));
+                canvas.drawString(laBieuDoTron ? "Tỷ trọng theo danh mục" : "Tỷ trọng mỗi cột trong tổng kỳ", 14, 44);
+                if (laBieuDoTron) veBieuDoTron(canvas);
+                else veBieuDoCot(canvas);
+            } finally {
+                canvas.dispose();
+            }
         }
 
         private void veBieuDoCot(Graphics2D canvas) {
-            int width = getWidth();
-            int height = getHeight();
-            int left = 38;
-            int right = 12;
-            int top = 39;
-            int bottom = 31;
-            canvas.setColor(new Color(185, 190, 197));
-            canvas.drawLine(left, top, left, height - bottom);
-            canvas.drawLine(left, height - bottom, width - right, height - bottom);
-
-            if (doanhThuTheoNgay.isEmpty()) {
-                canvas.setColor(Color.GRAY);
-                canvas.drawString("Không có dữ liệu trong khoảng ngày này", left + 7, height / 2);
+            BigDecimal tong = doanhThuTheoNgay.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (tong.signum() <= 0) {
+                canvas.drawString("Chưa có doanh thu trong khoảng ngày này", 14, 100);
                 return;
             }
-
-            BigDecimal lonNhat = doanhThuTheoNgay.values().stream()
-                    .max(BigDecimal::compareTo).orElse(BigDecimal.ONE);
-            if (lonNhat.signum() == 0) lonNhat = BigDecimal.ONE;
-
-            int slot = Math.max(1, (width - left - right) / doanhThuTheoNgay.size());
-            int barWidth = Math.max(5, Math.min(20, slot / 2));
+            int left = 75, right = 16, top = 100, bottom = getHeight() - 38;
+            int cao = Math.max(1, bottom - top);
+            BigDecimal max = doanhThuTheoNgay.values().stream().max(BigDecimal::compareTo).orElse(BigDecimal.ONE);
+            canvas.setFont(getFont().deriveFont(11f));
+            for (int i = 0; i <= 4; i++) {
+                int y = bottom - cao * i / 4;
+                canvas.setColor(new Color(233, 236, 240));
+                canvas.drawLine(left, y, getWidth() - right, y);
+                BigDecimal moc = max.multiply(BigDecimal.valueOf(i)).divide(BigDecimal.valueOf(4));
+                canvas.setColor(new Color(105, 111, 119));
+                canvas.drawString(tienTruc(moc), 8, y + 4);
+            }
+            int slot = (getWidth() - left - right) / doanhThuTheoNgay.size();
+            int barWidth = Math.min(52, slot / 2);
             int index = 0;
-            for (Map.Entry<LocalDate, BigDecimal> diem : doanhThuTheoNgay.entrySet()) {
-                int barHeight = (int) ((height - top - bottom - 4)
-                        * diem.getValue().doubleValue() / lonNhat.doubleValue());
-                int x = left + index * slot + (slot - barWidth) / 2;
-                int y = height - bottom - barHeight;
+            for (var diem : doanhThuTheoNgay.entrySet()) {
+                int center = left + index * slot + slot / 2;
+                int barHeight = (int) Math.round(cao * diem.getValue().doubleValue() / max.doubleValue());
+                int y = bottom - barHeight;
                 canvas.setColor(BLUE);
-                canvas.fillRoundRect(x, y, barWidth, barHeight, 4, 4);
+                canvas.fillRoundRect(center - barWidth / 2, y, barWidth, barHeight, 6, 6);
 
-                if (doanhThuTheoNgay.size() <= 12 || index % Math.max(1, doanhThuTheoNgay.size() / 8) == 0) {
-                    String nhan = theoThang
-                            ? diem.getKey().format(DateTimeFormatter.ofPattern("M/yy"))
-                            : diem.getKey().format(nhanNgayNgan);
-                    canvas.setColor(new Color(95, 100, 108));
-                    canvas.setFont(new Font("Arial", Font.PLAIN, 10));
-                    canvas.drawString(nhan, x - 3, height - bottom + 14);
-                }
+                canvas.setColor(INK);
+                canvas.setFont(getFont().deriveFont(Font.BOLD));
+                veChuGiua(canvas, tien(diem.getValue()), center, y - 26);
+                canvas.setFont(getFont());
+                canvas.setColor(new Color(90, 97, 108));
+                veChuGiua(canvas, phanTram(diem.getValue(), tong), center, y - 8);
+                String ngay = diem.getKey().format(theoThang
+                        ? DateTimeFormatter.ofPattern("MM/yyyy") : DateTimeFormatter.ofPattern("dd/MM"));
+                veChuGiua(canvas, ngay, center, bottom + 23);
+                goiY.put(new Rectangle(left + index * slot, 60, slot, getHeight() - 60),
+                        diem.getKey().format(DateTimeFormatter.ofPattern(theoThang ? "MM/yyyy" : "dd/MM/yyyy"))
+                                + " · " + tien(diem.getValue()) + " · " + phanTram(diem.getValue(), tong));
                 index++;
             }
         }
 
+        private String tienTruc(BigDecimal value) {
+            BigDecimal donVi = value.abs().compareTo(BigDecimal.valueOf(1_000_000_000L)) >= 0
+                    ? BigDecimal.valueOf(1_000_000_000L) : BigDecimal.valueOf(1_000_000);
+            String hauTo = donVi.longValue() == 1_000_000 ? " tr" : " tỷ";
+            if (value.abs().compareTo(BigDecimal.valueOf(1_000_000)) < 0) {
+                return dinhDangTien.format(value);
+            }
+            return value.divide(donVi, 1, java.math.RoundingMode.HALF_UP)
+                    .stripTrailingZeros().toPlainString() + hauTo;
+        }
+
         private void veBieuDoTron(Graphics2D canvas) {
-            int width = getWidth();
-            int height = getHeight();
-            if (doanhThuTheoDanhMuc.isEmpty()) {
-                canvas.setColor(Color.GRAY);
-                canvas.drawString("Chưa có dữ liệu doanh thu", 18, height / 2);
+            BigDecimal tong = doanhThuTheoDanhMuc.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (tong.signum() <= 0) {
+                canvas.drawString("Chưa có doanh thu trong khoảng ngày này", 14, 100);
                 return;
             }
-
-            BigDecimal tong = doanhThuTheoDanhMuc.values().stream()
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-            if (tong.signum() <= 0) return;
-
-            int size = Math.max(85, Math.min(height - 58, width / 2 - 12));
-            int x = 12;
-            int y = 37;
-            int startAngle = 0;
-            int index = 0;
-            for (Map.Entry<String, BigDecimal> muc : doanhThuTheoDanhMuc.entrySet()) {
-                int angle = (int) Math.round(360.0 * muc.getValue().doubleValue() / tong.doubleValue());
-                canvas.setColor(mauBieuDo[index % mauBieuDo.length]);
-                canvas.fillArc(x, y, size, size, startAngle, angle);
-                startAngle += angle;
-                index++;
-            }
-
-            int legendX = x + size + 12;
-            int legendY = y + 12;
-            index = 0;
-            canvas.setFont(new Font("Arial", Font.PLAIN, 10));
-            for (Map.Entry<String, BigDecimal> muc : doanhThuTheoDanhMuc.entrySet()) {
-                if (index >= mauBieuDo.length) {
+            int x = 14, y = 73, size = 175, index = 0;
+            double daVe = 0;
+            BigDecimal daCong = BigDecimal.ZERO;
+            for (var muc : doanhThuTheoDanhMuc.entrySet()) {
+                Color mau = mauDanhMuc(index);
+                daCong = daCong.add(muc.getValue());
+                double denGoc = 360d * daCong.doubleValue() / tong.doubleValue();
+                double goc = denGoc - daVe;
+                var mien = new java.awt.geom.Arc2D.Double(x, y, size, size, daVe, goc, java.awt.geom.Arc2D.PIE);
+                canvas.setColor(mau);
+                canvas.fill(mien);
+                canvas.setColor(Color.WHITE);
+                canvas.draw(mien);
+                goiY.put(mien, muc.getKey() + " · " + tien(muc.getValue()) + " · " + phanTram(muc.getValue(), tong));
+                if (goc >= 28.8) {
+                    double giua = Math.toRadians(daVe + goc / 2);
+                    int centerX = (int) (x + size / 2d + Math.cos(giua) * size * .31);
+                    int centerY = (int) (y + size / 2d - Math.sin(giua) * size * .31);
                     canvas.setColor(INK);
-                    canvas.drawString("…", legendX, legendY);
-                    break;
+                    canvas.setFont(getFont().deriveFont(Font.BOLD));
+                    veChuGiua(canvas, phanTram(muc.getValue(), tong), centerX, centerY + 5);
                 }
-                canvas.setColor(mauBieuDo[index % mauBieuDo.length]);
-                canvas.fillRect(legendX, legendY - 8, 9, 9);
+
+                int legendX = 211, legendY = 80 + index * 48;
+                canvas.setColor(mau);
+                canvas.fillRoundRect(legendX, legendY - 10, 12, 12, 3, 3);
                 canvas.setColor(INK);
-                String ten = muc.getKey();
-                if (ten.length() > 15) ten = ten.substring(0, 14) + "…";
-                int phanTram = (int) Math.round(100.0 * muc.getValue().doubleValue() / tong.doubleValue());
-                canvas.drawString(ten + " " + phanTram + "%", legendX + 13, legendY);
-                legendY += 18;
+                canvas.setFont(getFont().deriveFont(Font.BOLD));
+                canvas.drawString(muc.getKey() + " · " + phanTram(muc.getValue(), tong), legendX + 20, legendY);
+                canvas.setFont(getFont());
+                canvas.drawString(tien(muc.getValue()), legendX + 20, legendY + 19);
+                goiY.put(new Rectangle(legendX, legendY - 16, getWidth() - legendX, 44),
+                        muc.getKey() + " · " + tien(muc.getValue()) + " · " + phanTram(muc.getValue(), tong));
+                daVe = denGoc;
                 index++;
             }
+            canvas.setFont(getFont().deriveFont(Font.BOLD));
+            canvas.setColor(INK);
+            canvas.drawString("Tổng " + tien(tong), 14, Math.max(273, 66 + doanhThuTheoDanhMuc.size() * 48));
+        }
+
+        private Color mauDanhMuc(int index) {
+            return index < mauBieuDo.length ? mauBieuDo[index]
+                    : Color.getHSBColor((float) ((index * .61803398875) % 1), .48f, .87f);
+        }
+
+        private void veChuGiua(Graphics2D canvas, String text, int x, int y) {
+            canvas.drawString(text, x - canvas.getFontMetrics().stringWidth(text) / 2, y);
+        }
+
+        @Override public String getToolTipText(java.awt.event.MouseEvent event) {
+            for (var vung : goiY.entrySet()) {
+                if (vung.getKey().contains(event.getPoint())) return vung.getValue();
+            }
+            return null;
+        }
+
+        @Override public Dimension getPreferredScrollableViewportSize() { return new Dimension(500, 280); }
+        @Override public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) { return 40; }
+        @Override public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+            return orientation == SwingConstants.HORIZONTAL ? visible.width : visible.height;
+        }
+        @Override public boolean getScrollableTracksViewportWidth() {
+            return getParent() instanceof JViewport viewport && viewport.getWidth() >= getPreferredSize().width;
+        }
+        @Override public boolean getScrollableTracksViewportHeight() {
+            return getParent() instanceof JViewport viewport && viewport.getHeight() >= getPreferredSize().height;
         }
     }
 }
