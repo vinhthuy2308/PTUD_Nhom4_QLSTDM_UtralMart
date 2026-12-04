@@ -7,6 +7,8 @@ import java.awt.event.*;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
@@ -19,7 +21,6 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
@@ -35,26 +36,26 @@ public class DoiTraUI extends JPanel {
     static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
             .withResolverStyle(ResolverStyle.STRICT);
     static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm");
-    final NumberFormat money = NumberFormat.getCurrencyInstance(new java.util.Locale("vi","VN"));
+    final NumberFormat money = dinhDangTien();
     final DoiTraController controller;
     final NhanVien employee;
-    final Supplier<NhanVien> approve;
     private final JTextField search = field(23), from = field(9), to = field(9);
-    private final JLabel notice = label(" ", 13, MUTED);
+    private final Timer historyFilterTimer = new Timer(300, e -> loadHistoryIfValid());
+    private static final String HISTORY_HINT = "Nhập mã phiếu, mã hóa đơn, SĐT hoặc chọn ngày để tra cứu.";
+    private final JLabel notice = label(HISTORY_HINT, 13, MUTED);
     private final DefaultTableModel historyModel = readOnly(
             "Mã phiếu", "Hóa đơn", "Khách hàng", "Hình thức", "Ngày lập", "Thanh toán");
     private final JTable historyTable = table(historyModel);
     private List<HistoryRow> history = new ArrayList<>();
     private static final Map<Window, Boolean> BUSY = new IdentityHashMap<>();
 
-    public DoiTraUI() { this(null, null); }
-    public DoiTraUI(NhanVien employee, Supplier<NhanVien> approve) {
-        this(employee, approve, new DoiTraController(), true);
+    public DoiTraUI() { this(null); }
+    public DoiTraUI(NhanVien employee) {
+        this(employee, new DoiTraController());
     }
     // Constructor để kiểm thử/preview bằng controller giả, không đọc SQL.
-    DoiTraUI(NhanVien employee, Supplier<NhanVien> approve,
-            DoiTraController controller, boolean autoLoad) {
-        this.employee=employee; this.approve=approve; this.controller=controller;
+    DoiTraUI(NhanVien employee, DoiTraController controller) {
+        this.employee=employee; this.controller=controller;
         setLayout(new BorderLayout(0,18)); setBackground(BG);
         setBorder(new EmptyBorder(20,0,0,0));
         JPanel head=vertical();
@@ -62,22 +63,50 @@ public class DoiTraUI extends JPanel {
         JPanel words=vertical(); words.add(label("Đổi trả hàng",28,INK));
         words.add(label("Tra cứu lịch sử hoặc tạo yêu cầu đổi trả theo từng bước.",14,MUTED));
         JButton create=button("+ Tạo yêu cầu đổi trả",true);
-        create.setEnabled(employee!=null);
-        create.setToolTipText(employee==null ? "Cần đăng nhập để tạo phiếu." : "Mở quy trình 3 bước");
+        TaiKhoan account = employee == null ? null : employee.getTaiKhoan();
+        boolean canCreate = account != null && account.isHoatDong() && employee.isDangLam()
+                && (account.getVaiTro() == VaiTro.CSKH || account.getVaiTro() == VaiTro.QUAN_LY);
+        create.setEnabled(canCreate);
+        create.setToolTipText(canCreate ? "Mở quy trình 3 bước" : "Cần đăng nhập bằng tài khoản CSKH đang hoạt động.");
         create.addActionListener(e -> new TaoPhieuDialog().setVisible(true));
         title.add(words,BorderLayout.CENTER); title.add(create,BorderLayout.EAST);
         head.add(title); head.add(Box.createVerticalStrut(18));
-        JPanel filters=clear(new FlowLayout(FlowLayout.LEFT,8,4));
+        JPanel filters=clear(new BorderLayout());
         search.setToolTipText("Mã phiếu, mã hóa đơn hoặc SĐT");
-        filters.add(label("Tìm kiếm",14,INK)); filters.add(search);
-        JButton find=button("Áp dụng",false), reset=button("Tải lại",false);
-        filters.add(find); filters.add(reset); head.add(filters);
+        filters.add(ThanhTimKiem.tao(search, "Mã phiếu, mã hóa đơn hoặc SĐT",
+                this::loadHistoryIfValid), BorderLayout.CENTER);
+        JButton reset=button("Xóa lọc",false);
         JPanel dates=clear(new FlowLayout(FlowLayout.LEFT,8,4));
-        dates.add(label("Từ ngày",14,INK));dates.add(from);dates.add(label("Đến ngày",14,INK));dates.add(to);head.add(dates);
-        head.add(label("Ngày: dd/MM/yyyy. Để trống nếu không lọc theo ngày.",12,MUTED));
-        find.addActionListener(e->loadHistory(false)); search.addActionListener(e->loadHistory(false));
-        from.addActionListener(e->loadHistory(false)); to.addActionListener(e->loadHistory(false));
-        reset.addActionListener(e->{search.setText("");from.setText("");to.setText("");loadHistory(true);});
+        dates.add(label("Từ ngày",14,INK));
+        dates.add(DatePickerDialog.taoONgay(this, from, this::taiLichSuSauChonNgay));
+        dates.add(label("Đến ngày",14,INK));
+        dates.add(DatePickerDialog.taoONgay(this, to, this::taiLichSuSauChonNgay));
+        JPanel filterFooter=clear(new BorderLayout());
+        filterFooter.add(label("Ngày: dd/MM/yyyy. Để trống nếu không lọc theo ngày.",12,MUTED),BorderLayout.WEST);
+        filterFooter.add(reset,BorderLayout.EAST);
+        JPanel filterCard=clear(new BorderLayout(0,6));
+        filterCard.setOpaque(true);filterCard.setBackground(Color.WHITE);
+        filterCard.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(LINE),new EmptyBorder(10,12,10,12)));
+        filterCard.add(filters,BorderLayout.NORTH);filterCard.add(dates,BorderLayout.CENTER);
+        filterCard.add(filterFooter,BorderLayout.SOUTH);head.add(filterCard);
+        historyFilterTimer.setRepeats(false);
+        DocumentListener filterListener = new DocumentListener() {
+            private void schedule() { historyFilterTimer.restart(); }
+            public void insertUpdate(DocumentEvent e) { schedule(); }
+            public void removeUpdate(DocumentEvent e) { schedule(); }
+            public void changedUpdate(DocumentEvent e) { schedule(); }
+        };
+        search.getDocument().addDocumentListener(filterListener);
+        from.getDocument().addDocumentListener(filterListener);
+        to.getDocument().addDocumentListener(filterListener);
+        from.addActionListener(e->loadHistoryIfValid()); to.addActionListener(e->loadHistoryIfValid());
+        reset.addActionListener(e -> {
+            search.setText("");
+            from.setText("");
+            to.setText("");
+            loadHistoryIfValid();
+        });
         JPanel foot=clear(new BorderLayout()); JButton details=button("Xem chi tiết",false);
         details.addActionListener(e->showSelectedHistory());
         historyTable.addMouseListener(new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){
@@ -85,22 +114,44 @@ public class DoiTraUI extends JPanel {
         }});
         foot.add(notice,BorderLayout.CENTER);foot.add(details,BorderLayout.EAST);
         add(head,BorderLayout.NORTH);add(scroll(historyTable),BorderLayout.CENTER);add(foot,BorderLayout.SOUTH);
-        if(autoLoad) SwingUtilities.invokeLater(()->loadHistory(true));
     }
 
     private static class HistoryRow {
         PhieuDoiTra receipt; String customer;
         HistoryRow(PhieuDoiTra p,String c){receipt=p;customer=c;}
     }
-    private void loadHistory(boolean all) {
+    private static NumberFormat dinhDangTien() {
+        NumberFormat format = NumberFormat.getCurrencyInstance(new java.util.Locale("vi", "VN"));
+        if (format instanceof DecimalFormat) {
+            DecimalFormat decimal = (DecimalFormat) format;
+            DecimalFormatSymbols symbols = decimal.getDecimalFormatSymbols();
+            symbols.setGroupingSeparator(',');
+            decimal.setDecimalFormatSymbols(symbols);
+        }
+        format.setMinimumFractionDigits(0);
+        format.setMaximumFractionDigits(0);
+        return format;
+    }
+
+    private void loadHistoryIfValid() {
+        historyFilterTimer.stop();
         try {
             String q=search.getText().trim(); LocalDate a=parseDate(from), b=parseDate(to);
-            if(a!=null&&b!=null&&a.isAfter(b))throw new IllegalArgumentException("Từ ngày phải trước đến ngày.");
+            if (q.isEmpty() && a == null && b == null) {
+                history = Collections.emptyList();
+                historyModel.setRowCount(0);
+                notice.setText(HISTORY_HINT);
+                return;
+            }
+            if (a != null && b != null && a.isAfter(b)) {
+                notice.setText("Từ ngày phải trước hoặc bằng đến ngày.");
+                return;
+            }
             work(this,()->{
-                List<PhieuDoiTra> values=all?controller.layDanhSach():controller.timKiem(q,a,b);
+                List<PhieuDoiTra> values=controller.timKiem(q,a,b);
                 Map<String,String> names=new LinkedHashMap<>();List<HistoryRow> result=new ArrayList<>();
                 for(PhieuDoiTra p:values){
-                    String id=p.getHoaDon().getMaKH();String name="Khách lẻ";
+                    String id=maKhachHang(p.getHoaDon());String name="Khách lẻ";
                     if(id!=null){
                         if(!names.containsKey(id)){
                             KhachHang kh=controller.layKhachHang(p.getHoaDon());names.put(id,kh==null?id:kh.getHoTen());
@@ -113,11 +164,14 @@ public class DoiTraUI extends JPanel {
             },rows->{
                 history=rows;historyModel.setRowCount(0);
                 for(HistoryRow r:rows){PhieuDoiTra p=r.receipt;historyModel.addRow(new Object[]{
-                    p.getMaPhieu(),p.getHoaDon().getMaHD(),r.customer,p.getLoaiDoiTra(),
+                    p.getMaPhieu(),p.getHoaDon().getMaHD(),r.customer,controller.layLoaiDoiTra(p),
                     p.getNgayLap().format(TIME),settlement(p)});}
                 notice.setText(rows.isEmpty()?"Chưa có phiếu phù hợp. Bạn có thể tạo yêu cầu mới.":rows.size()+" phiếu đổi trả");
             },ex->notice.setText("Không tải được danh sách: "+message(ex)));
         }catch(Exception ex){notice.setText(message(ex));}
+    }
+    private void taiLichSuSauChonNgay() {
+        loadHistoryIfValid();
     }
     private String settlement(PhieuDoiTra p){
         if(p.getTongTienHoan().signum()>0)return "Hoàn "+money.format(p.getTongTienHoan());
@@ -138,7 +192,6 @@ public class DoiTraUI extends JPanel {
         JTextArea meta=textArea(4,40);meta.setEditable(false);meta.setText(
                 "Phiếu: "+p.getMaPhieu()+"    |    Hóa đơn: "+p.getHoaDon().getMaHD()+
                 "\nNgày: "+p.getNgayLap().format(TIME)+"    |    Nhân viên: "+p.getNhanVienLap().getHoTen()+
-                "\nQuản lý duyệt: "+(p.getQuanLyDuyet()==null?"Chưa có trong lịch sử cũ":p.getQuanLyDuyet().getMaNV())+
                 "\nLý do: "+p.getLyDo());
         DefaultTableModel m=readOnly("Sản phẩm","Hình thức","Số lượng","Giá trị dòng");
         for(ChiTietDoiTra ct:p.getDanhSachChiTiet())m.addRow(new Object[]{
@@ -183,6 +236,7 @@ public class DoiTraUI extends JPanel {
         final JPanel successPage=vertical();
         PhieuDoiTra preview,saved;
         List<ChiTietDoiTra> draftRows;
+        Map<String, List<String>> draftSerials = Map.of();
         boolean draftTechnical;
 
         TaoPhieuDialog(){
@@ -255,7 +309,7 @@ public class DoiTraUI extends JPanel {
             step=n;cards.show(pages,String.valueOf(n));status.setText(" ");
             for(int i=0;i<steps.length;i++){steps[i].setBackground(i+1==n?PALE:Color.WHITE);steps[i].setForeground(i+1==n?GREEN:MUTED);}
             back.setVisible(n>1&&n<4);next.setVisible(n<4);cancel.setText(n==4?"Đóng":"Hủy");
-            next.setText(n==1?"Chọn hóa đơn":n==2?"Xem tiền và tiếp tục":"Quản lý duyệt và lưu");
+            next.setText(n==1?"Chọn hóa đơn":n==2?"Xem tiền và tiếp tục":"Xác nhận và lưu phiếu");
             next.setEnabled(n!=1||invoicesTable.getSelectedRow()>=0);
             if(n==2)updateMode();
             pages.revalidate();pages.repaint();
@@ -265,14 +319,14 @@ public class DoiTraUI extends JPanel {
             String q=invoiceQuery.getText().trim();
             work(this,()->{
                 InvoiceMatches data=new InvoiceMatches();data.values=controller.timHoaDonTheoTuKhoa(q);
-                for(HoaDon hd:data.values){String id=hd.getMaKH();if(id!=null&&!data.names.containsKey(id)){
+                for(HoaDon hd:data.values){String id=maKhachHang(hd);if(id!=null&&!data.names.containsKey(id)){
                     KhachHang kh=controller.layKhachHang(hd);data.names.put(id,kh==null?id:kh.getHoTen());
                 }}return data;
             },data->{
                 List<HoaDon> rows=data.values;
                 invoices=rows;invoicesModel.setRowCount(0);
                 for(HoaDon h:rows)invoicesModel.addRow(new Object[]{h.getMaHD(),h.getNgayLap()==null?"":h.getNgayLap().format(TIME),
-                    h.getMaKH()==null?"Khách lẻ":data.names.getOrDefault(h.getMaKH(),h.getMaKH()),money.format(h.getTongTien()),h.getTrangThai()});
+                    maKhachHang(h)==null?"Khách lẻ":data.names.getOrDefault(maKhachHang(h),maKhachHang(h)),money.format(h.getTongTien()),h.getTrangThai()});
                 if(!rows.isEmpty())invoicesTable.setRowSelectionInterval(0,0);
                 next.setEnabled(!rows.isEmpty());status.setText(rows.isEmpty()?"Không tìm thấy hóa đơn. Kiểm tra mã hóa đơn hoặc SĐT.":"Tìm thấy "+rows.size()+" hóa đơn. Chọn một hóa đơn để tiếp tục.");
             },ex->status.setText(message(ex)));
@@ -280,6 +334,7 @@ public class DoiTraUI extends JPanel {
         class InvoiceData {
             HoaDon hd;KhachHang kh;Map<String,Integer> returned;
             Map<String,SanPham> products=new LinkedHashMap<>();
+            Map<String,List<String>> serials=new LinkedHashMap<>();
         }
         void chooseInvoice(){
             int row=invoicesTable.getSelectedRow();if(row<0){status.setText("Hãy tìm và chọn một hóa đơn.");return;}
@@ -288,16 +343,17 @@ public class DoiTraUI extends JPanel {
                 InvoiceData d=new InvoiceData();d.hd=controller.timHoaDon(id);d.kh=controller.layKhachHang(d.hd);
                 d.returned=controller.laySoLuongDaTraCuaHoaDon(id);
                 for(ChiTietHoaDon ct:d.hd.getDsChiTiet()){
-                    SanPham sp=controller.timSanPham(ct.getMaSP());
-                    if(sp==null)throw new IllegalArgumentException("Thiếu thông tin sản phẩm "+ct.getMaSP());d.products.put(ct.getMaSP(),sp);
+                    SanPham sp=controller.timSanPham(ct.getSanPham().getMaSP());
+                    if(sp==null)throw new IllegalArgumentException("Thiếu thông tin sản phẩm "+ct.getSanPham().getMaSP());d.products.put(ct.getSanPham().getMaSP(),sp);
+                    d.serials.put(ct.getSanPham().getMaSP(), controller.laySerialsChuaTra(id, ct.getSanPham().getMaSP()));
                 }return d;
             },this::applyInvoice,ex->status.setText(message(ex)));
         }
         void applyInvoice(InvoiceData d){
             invoice=d.hd;customer=d.kh;returns.clear();replacements.clear();returnCards.removeAll();replacementCards.removeAll();
             for(ChiTietHoaDon ct:invoice.getDsChiTiet()){
-                int previous=d.returned.getOrDefault(ct.getMaSP(),0);
-                ReturnRow r=new ReturnRow(ct,d.products.get(ct.getMaSP()),previous);returns.add(r);returnCards.add(r.panel);returnCards.add(Box.createVerticalStrut(8));
+                int previous=d.returned.getOrDefault(ct.getSanPham().getMaSP(),0);
+                ReturnRow r=new ReturnRow(ct,d.products.get(ct.getSanPham().getMaSP()),previous,d.serials.getOrDefault(ct.getSanPham().getMaSP(),List.of()));returns.add(r);returnCards.add(r.panel);returnCards.add(Box.createVerticalStrut(8));
             }
             selectedInfo.setText("Hóa đơn "+invoice.getMaHD()+"  |  "+(customer==null?"Khách lẻ":customer.getHoTen()+" · "+customer.getSoDienThoai()));
             personal.setSelected(true);refund.setSelected(true);reason.setText("");physicalCheck.setSelected(false);preview=null;showStep(2);
@@ -317,16 +373,16 @@ public class DoiTraUI extends JPanel {
             quantityHint.setText("Đã chọn trả: "+a+" sản phẩm"+(exchange.isSelected()?"   |   Hàng nhận: "+b+" sản phẩm":""));preview=null;
         }
         class ReturnRow {
-            final SanPham product;final ChiTietHoaDon original;final int remaining;
+            final SanPham product;final ChiTietHoaDon original;final int remaining;final List<String> soldSerials;
             final JCheckBox choose=new JCheckBox();final JSpinner qty;final JPanel panel=card();
-            ReturnRow(ChiTietHoaDon ct,SanPham sp,int returned){
-                product=sp;original=ct;remaining=Math.max(0,ct.getSoLuong()-returned);qty=new JSpinner(new SpinnerNumberModel(0,0,remaining,1));
+            ReturnRow(ChiTietHoaDon ct,SanPham sp,int returned,List<String> soldSerials){
+                product=sp;original=ct;remaining=Math.max(0,ct.getSoLuong()-returned);this.soldSerials=soldSerials;qty=new JSpinner(new SpinnerNumberModel(0,0,remaining,1));
                 JPanel line=clear(new BorderLayout(12,0));JPanel text=vertical();
                 choose.setText(sp.getTenSP());choose.setFont(font(16,true));choose.setOpaque(false);choose.setEnabled(remaining>0);
-                BigDecimal actual=BigDecimal.valueOf(ct.getThanhTien()).add(BigDecimal.valueOf(ct.getTienThue())).subtract(BigDecimal.valueOf(ct.getTienChietKhau()))
-                        .divide(BigDecimal.valueOf(ct.getSoLuong()),2,RoundingMode.HALF_UP);
+                BigDecimal actual = controller.giaThucTraMoiChiec(ct);
                 text.add(choose);text.add(label(sp.getMaSP()+"  ·  Giá thực trả: "+money.format(actual)+"/SP",13,MUTED));
                 text.add(label("Đã mua: "+ct.getSoLuong()+"    Đã trả: "+returned+"    Còn được trả: "+remaining,13,remaining>0?MUTED:new Color(170,60,40)));
+                if (!soldSerials.isEmpty()) text.add(label("Serial còn hiệu lực: "+String.join(", ",soldSerials),12,MUTED));
                 line.add(text,BorderLayout.CENTER);line.add(quantityControl(qty,remaining),BorderLayout.EAST);panel.add(line);
                 panel.setMaximumSize(new Dimension(Integer.MAX_VALUE,110));
                 choose.addActionListener(e->{qty.setValue(choose.isSelected()?Math.max(1,(Integer)qty.getValue()):0);updateCounts();});
@@ -338,7 +394,7 @@ public class DoiTraUI extends JPanel {
             ReplacementRow(SanPham sp,int count){
                 product=sp;qty=new JSpinner(new SpinnerNumberModel(count,1,sp.getSoLuongTon(),1));
                 JPanel line=clear(new BorderLayout(10,0));JPanel text=vertical();
-                text.add(label(sp.getTenSP(),16,INK));text.add(label(sp.getMaSP()+"  ·  "+money.format(price(sp))+"/SP (gồm thuế)  ·  Tồn: "+sp.getSoLuongTon(),13,MUTED));
+                text.add(label(sp.getTenSP(),16,INK));text.add(label(sp.getMaSP()+"  ·  "+money.format(controller.giaBanGomVat(sp))+"/SP (gồm thuế)  ·  Tồn: "+sp.getSoLuongTon(),13,MUTED));
                 JButton remove=button("Bỏ chọn",false);remove.addActionListener(e->{replacements.remove(sp.getMaSP());renderReplacements();});
                 JPanel right=clear(new FlowLayout(FlowLayout.RIGHT,6,0));right.add(quantityControl(qty,sp.getSoLuongTon()));right.add(remove);
                 line.add(text,BorderLayout.CENTER);line.add(right,BorderLayout.EAST);panel.add(line);qty.addChangeListener(e->updateCounts());
@@ -349,12 +405,20 @@ public class DoiTraUI extends JPanel {
             replacementCards.removeAll();for(ReplacementRow r:replacements.values()){replacementCards.add(r.panel);replacementCards.add(Box.createVerticalStrut(8));}
             updateCounts();replacementCards.revalidate();replacementCards.repaint();
         }
-        List<ChiTietDoiTra> readRows(){
+        List<ChiTietDoiTra> readRows(Map<String, List<String>> serialTheoSanPham){
             List<ChiTietDoiTra> rows=new ArrayList<>();
             for(ReturnRow r:returns)if(r.choose.isSelected()){
                 try{r.qty.commitEdit();}catch(java.text.ParseException ex){throw new IllegalArgumentException("Số lượng trả phải là số nguyên hợp lệ.");}
                 int n=(Integer)r.qty.getValue();if(n<=0||n>r.remaining)throw new IllegalArgumentException("Kiểm tra số lượng trả của "+r.product.getTenSP());
-                rows.add(new ChiTietDoiTra(n,BigDecimal.ZERO,r.product,HINHTHUCDOITRA.TRA_HANG));
+                ChiTietDoiTra returnLine=new ChiTietDoiTra(n,BigDecimal.ZERO,r.product,HINHTHUCDOITRA.TRA_HANG);
+                if (!r.soldSerials.isEmpty()) {
+                    String raw=JOptionPane.showInputDialog(this,"Nhập " + n + " serial hàng khách trả (phân cách bằng dấu phẩy/chấm phẩy):\n" + String.join(", ",r.soldSerials),"Xác nhận serial đổi trả",JOptionPane.QUESTION_MESSAGE);
+                    if(raw==null)throw new IllegalArgumentException("Đã hủy nhập serial.");
+                    List<String> picked=new ArrayList<>();for(String value:raw.split("[,;\\r\\n]+"))if(!value.trim().isEmpty())picked.add(value.trim());
+                    if(picked.size()!=n)throw new IllegalArgumentException("Cần nhập đúng "+n+" serial cho "+r.product.getTenSP()+".");
+                    serialTheoSanPham.put(r.product.getMaSP(), List.copyOf(picked));
+                }
+                rows.add(returnLine);
                 if(technical.isSelected())rows.add(new ChiTietDoiTra(n,BigDecimal.ZERO,r.product,HINHTHUCDOITRA.DOI_HANG));
             }
             if(rows.isEmpty())throw new IllegalArgumentException("Bạn chưa chọn sản phẩm cần trả.");
@@ -368,14 +432,15 @@ public class DoiTraUI extends JPanel {
         }
         void prepareReview(){
             try{
-                List<ChiTietDoiTra> rows=readRows();boolean tech=technical.isSelected();
+                Map<String, List<String>> serialTheoSanPham = new java.util.HashMap<>();
+                List<ChiTietDoiTra> rows=readRows(serialTheoSanPham);boolean tech=technical.isSelected();
                 // Chỉ dùng để tính tiền ở bản xem trước. Lưu bắt buộc lấy lý do thật từ ô nhập.
                 String previewReason=reason.getText().trim().isEmpty()?"Bản xem trước, chưa nhập lý do":reason.getText().trim();
-                work(this,()->controller.xemTruoc(invoice,employee,previewReason,tech,rows),p->{
-                    draftRows=rows;draftTechnical=tech;preview=p;reviewModel.setRowCount(0);
+                work(this,()->controller.xemTruoc(invoice,employee,previewReason,tech,rows,serialTheoSanPham),p->{
+                    draftRows=rows;draftSerials=Map.copyOf(serialTheoSanPham);draftTechnical=tech;preview=p;reviewModel.setRowCount(0);
                     for(ChiTietDoiTra ct:p.getDanhSachChiTiet())reviewModel.addRow(new Object[]{ct.getSanPham().getTenSP(),ct.getHinhThuc(),ct.getSoLuong(),money.format(ct.getThanhTien())});
-                    returnMoney.setText("Giá trị hàng trả: "+money.format(p.tinhTongTienHangTra()));
-                    replacementMoney.setText("Giá trị hàng nhận: "+money.format(p.tinhTongTienHangNhan()));
+                    returnMoney.setText("Giá trị hàng trả: "+money.format(p.getTongTienHangTra()));
+                    replacementMoney.setText("Giá trị hàng nhận: "+money.format(p.getTongTienHangNhan()));
                     feeMoney.setText("Phí đổi trả"+(tech?" (miễn phí)":" (10%)")+": "+money.format(p.getPhiDoiTra()));
                     if(p.getTongTienHoan().signum()>0){settlementTitle.setText("HOÀN KHÁCH");settlementValue.setText(money.format(p.getTongTienHoan()));}
                     else if(p.getTienKhachTraThem().signum()>0){settlementTitle.setText("KHÁCH TRẢ THÊM");settlementValue.setText(money.format(p.getTienKhachTraThem()));}
@@ -390,19 +455,15 @@ public class DoiTraUI extends JPanel {
             if(why.isEmpty()){status.setText("Nhập lý do đổi trả trước khi lưu.");reason.requestFocusInWindow();return;}
             if(!physicalCheck.isSelected()){status.setText("Cần xác nhận đã kiểm tra hàng thực tế và điều kiện đổi trả.");return;}
             if(preview==null){status.setText("Hãy quay lại bước 2 để tính lại tiền.");return;}
-            if(approve==null){status.setText("Chưa cấu hình xác thực quản lý. Bạn vẫn xem trước được phiếu.");return;}
-            final NhanVien manager;
-            try{manager=approve.get();}catch(Exception ex){status.setText(message(ex));return;}
-            if(manager==null){status.setText("Chưa được quản lý xác nhận. Phiếu chưa được lưu.");return;}
-            final PhieuDoiTra approvedPreview=preview;
-            work(this,()->controller.luuPhieuDaXem(invoice,employee,manager,why,draftTechnical,draftRows,approvedPreview),p->{
+            final PhieuDoiTra confirmedPreview=preview;
+            work(this,()->controller.luuPhieuDaXem(invoice,employee,why,draftTechnical,draftRows,draftSerials,confirmedPreview),p->{
                 saved=p;successPage.removeAll();successPage.setBorder(new EmptyBorder(45,28,30,28));
                 successPage.add(label("Đã lưu phiếu đổi trả",27,GREEN));successPage.add(Box.createVerticalStrut(12));
                 successPage.add(label("Mã phiếu: "+p.getMaPhieu(),20,INK));successPage.add(label(settlement(p),22,GREEN));
                 successPage.add(Box.createVerticalStrut(12));successPage.add(label("Phiếu đã được ghi nhận. Thực hiện giao / nhận hàng và chứng từ theo quy trình.",14,MUTED));
                 JPanel actions=clear(new FlowLayout(FlowLayout.LEFT,8,10));JButton view=button("Xem phiếu",false), another=button("Tạo yêu cầu mới",true);
                 view.addActionListener(e->showReceipt(p));another.addActionListener(e->{dispose();new TaoPhieuDialog().setVisible(true);});actions.add(view);actions.add(another);successPage.add(actions);
-                showStep(4);loadHistory(true);
+                showStep(4);loadHistoryIfValid();
             },ex->status.setText("Chưa lưu được phiếu: "+message(ex)));
         }
         void closeDraft(){
@@ -436,7 +497,7 @@ public class DoiTraUI extends JPanel {
             }
             void searchProducts(){String q=query.getText().trim();work(this,()->controller.timKiemSanPham(q),rows->{
                 products=rows;model.setRowCount(0);for(SanPham sp:rows)model.addRow(new Object[]{sp.getMaSP(),sp.getTenSP(),
-                    sp.getGiaBan()==null||sp.getPhanTramThue()==null?"Chưa cấu hình giá/thuế":money.format(price(sp)),sp.getSoLuongTon()});
+                    sp.getGiaBan()==null||sp.getPhanTramThue()==null?"Chưa cấu hình giá/thuế":money.format(controller.giaBanGomVat(sp)),sp.getSoLuongTon()});
                 choose.setEnabled(false);if(!rows.isEmpty())results.setRowSelectionInterval(0,0);
                 hint.setText(rows.isEmpty()?"Không tìm thấy hàng đang bán còn tồn.":rows.size()+" kết quả (tối đa 50). Nhập cụ thể hơn nếu cần.");
             },ex->hint.setText(message(ex)));}
@@ -507,7 +568,6 @@ public class DoiTraUI extends JPanel {
     static JScrollPane scroll(Component c){JScrollPane s=new JScrollPane(c);s.setBorder(BorderFactory.createLineBorder(LINE));s.getViewport().setBackground(Color.WHITE);s.getVerticalScrollBar().setUnitIncrement(18);s.setAlignmentX(Component.LEFT_ALIGNMENT);return s;}
     static DefaultTableModel readOnly(String... cols){return new DefaultTableModel(cols,0){@Override public boolean isCellEditable(int r,int c){return false;}};}
     static JTable table(DefaultTableModel m){JTable t=new JTable(m);t.setFont(font(14,false));t.setRowHeight(44);t.setShowGrid(false);t.setIntercellSpacing(new Dimension(0,0));t.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);t.setAutoCreateRowSorter(true);t.getTableHeader().setReorderingAllowed(false);t.getTableHeader().setFont(font(14,true));t.getTableHeader().setBackground(PALE);t.getTableHeader().setPreferredSize(new Dimension(0,44));t.setDefaultRenderer(Object.class,new DefaultTableCellRenderer(){@Override public Component getTableCellRendererComponent(JTable table,Object value,boolean selected,boolean focus,int row,int col){super.getTableCellRendererComponent(table,value,selected,focus,row,col);setBorder(new EmptyBorder(0,9,0,9));if(!selected){setBackground(row%2==0?Color.WHITE:new Color(245,248,246));setForeground(INK);}return this;}});return t;}
-    static BigDecimal price(SanPham p){if(p.getGiaBan()==null||p.getPhanTramThue()==null)throw new IllegalArgumentException("Thiếu giá/thuế sản phẩm.");return p.getGiaBan().multiply(BigDecimal.ONE.add(p.getPhanTramThue().movePointLeft(2))).setScale(2,RoundingMode.HALF_UP);}
     static LocalDate parseDate(JTextField f){String s=f.getText().trim();if(s.isEmpty())return null;try{return LocalDate.parse(s,DATE);}catch(Exception ex){throw new IllegalArgumentException("Nhập ngày theo dd/MM/yyyy.");}}
     static String message(Throwable ex){return ex.getMessage()==null?ex.toString():ex.getMessage();}
     static void sizeDialog(JDialog d,int w,int h){Dimension screen=Toolkit.getDefaultToolkit().getScreenSize();d.setSize(Math.min(w,screen.width-60),Math.min(h,screen.height-90));d.setLocationRelativeTo(d.getOwner());}
@@ -537,5 +597,8 @@ public class DoiTraUI extends JPanel {
                 catch(ExecutionException ex){fail.accept(ex.getCause());}catch(Exception ex){fail.accept(ex);}
             }
         }.execute();
+    }
+    private static String maKhachHang(HoaDon hd) {
+        return hd == null || hd.getKhachHang() == null ? null : hd.getKhachHang().getMaKH();
     }
 }
