@@ -10,653 +10,643 @@ import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
-import java.util.function.Function;
-
+import java.util.function.BiFunction;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.AbstractDocument;
+import javax.swing.text.AttributeSet;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.DocumentFilter;
 
 public class ThanhToanUI extends JPanel {
 
-    private final long tongTien;
-    private final Function<String, Boolean> xuLyThanhToan;
-    private final Runnable quayLai;
-
-    // Cấu hình ngân hàng
-    private static final String BANK_ID = "970436";
-    private static final String TEN_NGAN_HANG = "Vietcombank";
-    private static final String SO_TAI_KHOAN = "0123456789";
-    private static final String TEN_TAI_KHOAN = "CONG TY ULTRAMART";
-
-    private final DecimalFormat dinhDangTien =
-            new DecimalFormat("#,##0",
-                    new DecimalFormatSymbols(Locale.US));
-
-    private final Color NEN = new Color(245, 246, 248);
-    private final Color VANG = new Color(255, 205, 65);
-    private final Color CHU = new Color(45, 50, 55);
-    private final Color XANH = new Color(35, 145, 90);
-    private final Color DO = new Color(210, 65, 55);
-
-    // Tiền mặt
-    private JTextField txtTienKhachDua;
-    private JLabel lblTienThua;
-    private JLabel lblTrangThaiTienMat;
-
-    // Chuyển khoản
-    private JLabel lblQR;
-    private JLabel lblTrangThaiChuyenKhoan;
-
-    private String maHoaDon;
-
-    private CardLayout cardLayout;
-    private JPanel cardPanel;
-
-    private String phuongThuc = "TIEN_MAT";
-    private ImageIcon layAnh(String tenAnh, int width, int height) {
-
-        java.io.File file = new java.io.File("images/" + tenAnh);
-
-        if (!file.exists()) {
-            System.out.println("Không tìm thấy ảnh: "
-                    + file.getAbsolutePath());
-            return null;
-        }
-
-        ImageIcon icon = new ImageIcon(file.getAbsolutePath());
-
-        Image img = icon.getImage().getScaledInstance(
-                width,
-                height,
-                Image.SCALE_SMOOTH
-        );
-
-        return new ImageIcon(img);
-    }
-
-    public ThanhToanUI(long tongTien,
-                       Function<String, Boolean> xuLyThanhToan,
-                       Runnable quayLai) {
-        this.tongTien = tongTien;
-        this.xuLyThanhToan = xuLyThanhToan;
-        this.quayLai = quayLai;
-
-        khoiTaoGiaoDien();
-    }
-
-    // ================= GIAO DIỆN CHÍNH =================
-
-    private void khoiTaoGiaoDien() {
-
-        setLayout(new BorderLayout());
-
-        JPanel root = new JPanel(new BorderLayout(15, 15));
-        root.setBackground(NEN);
-        root.setBorder(BorderFactory.createEmptyBorder(20, 22, 20, 22));
-
-        // Header
-        JLabel title = new JLabel("THANH TOÁN ĐƠN HÀNG");
-        title.setFont(new Font("Arial", Font.BOLD, 23));
-        title.setForeground(CHU);
-
-        JLabel subtitle = new JLabel(
-                "ULTRAMART - HỆ THỐNG THANH TOÁN POS");
-        subtitle.setFont(new Font("Arial", Font.PLAIN, 12));
-        subtitle.setForeground(Color.GRAY);
-
-        JPanel header = new JPanel(new GridLayout(2, 1, 0, 5));
-        header.setOpaque(false);
-        header.add(title);
-        header.add(subtitle);
-
-        // Tổng tiền
-        JPanel totalPanel = new JPanel(new BorderLayout());
-        totalPanel.setBackground(Color.WHITE);
-        totalPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(225, 225, 225)),
-                BorderFactory.createEmptyBorder(12, 18, 12, 18)
-        ));
-
-        JLabel lblTongTitle = new JLabel("TỔNG THANH TOÁN");
-        lblTongTitle.setFont(new Font("Arial", Font.BOLD, 13));
-        lblTongTitle.setForeground(Color.GRAY);
-
-        JLabel lblTongTien = new JLabel(
-                dinhDangTien.format(tongTien) + " đ");
-        lblTongTien.setFont(new Font("Arial", Font.BOLD, 28));
-        lblTongTien.setForeground(DO);
-
-        totalPanel.add(lblTongTitle, BorderLayout.WEST);
-        totalPanel.add(lblTongTien, BorderLayout.EAST);
-
-        // Chọn phương thức
-        JPanel methodPanel = new JPanel(new GridLayout(1, 2, 10, 0));
-        methodPanel.setOpaque(false);
-
-        JButton btnTienMat = new JButton("TIỀN MẶT");
-        JButton btnChuyenKhoan = new JButton("CHUYỂN KHOẢN");
-        
-        btnTienMat.setIcon(layAnh("tienmat.png", 35, 35));
-        btnChuyenKhoan.setIcon(layAnh("nganhang.png", 35, 35));
+	private final BigDecimal tongTien;
+	private final BiFunction<String, BigDecimal, Boolean> xuLyThanhToan;
+	private final Runnable quayLai;
 
-        btnTienMat.setHorizontalTextPosition(SwingConstants.RIGHT);
-        btnChuyenKhoan.setHorizontalTextPosition(SwingConstants.RIGHT);
+	// Cấu hình ngân hàng
+	private static final String BANK_ID = "970436";
+	private static final String TEN_NGAN_HANG = "Vietcombank";
+	private static final String SO_TAI_KHOAN = "0123456789";
+	private static final String TEN_TAI_KHOAN = "CONG TY ULTRAMART";
 
-        btnTienMat.setIconTextGap(10);
-        btnChuyenKhoan.setIconTextGap(10);
+	private final DecimalFormat dinhDangTien = new DecimalFormat("#,##0.##", new DecimalFormatSymbols(Locale.US));
 
-        styleMethodButton(btnTienMat, true);
-        styleMethodButton(btnChuyenKhoan, false);
+	private final Color NEN = new Color(245, 246, 248);
+	private final Color VANG = new Color(255, 205, 65);
+	private final Color CHU = new Color(45, 50, 55);
+	private final Color XANH = new Color(35, 145, 90);
+	private final Color DO = new Color(210, 65, 55);
 
-        btnTienMat.addActionListener(e -> {
-            phuongThuc = "TIEN_MAT";
-            cardLayout.show(cardPanel, "TIEN_MAT");
+	// Tiền mặt
+	private JTextField txtTienKhachDua;
+	private JLabel lblTienThua;
+	private JLabel lblTrangThaiTienMat;
 
-            styleMethodButton(btnTienMat, true);
-            styleMethodButton(btnChuyenKhoan, false);
-        });
+	// Chuyển khoản
+	private JLabel lblQR;
+	private JLabel lblTrangThaiChuyenKhoan;
 
-        btnChuyenKhoan.addActionListener(e -> {
-            phuongThuc = "CHUYEN_KHOAN";
-            cardLayout.show(cardPanel, "CHUYEN_KHOAN");
+	private String maHoaDon;
 
-            styleMethodButton(btnTienMat, false);
-            styleMethodButton(btnChuyenKhoan, true);
+	private CardLayout cardLayout;
+	private JPanel cardPanel;
 
-            if (lblQR.getIcon() == null) {
-                taoMaQR();
-            }
-        });
+	private String phuongThuc = "TIEN_MAT";
 
-        methodPanel.add(btnTienMat);
-        methodPanel.add(btnChuyenKhoan);
+	private ImageIcon layAnh(String tenAnh, int width, int height) {
 
-        // Card nội dung
-        cardLayout = new CardLayout();
-        cardPanel = new JPanel(cardLayout);
-        cardPanel.setOpaque(false);
+		java.io.File file = new java.io.File("images/" + tenAnh);
 
-        cardPanel.add(taoPanelTienMat(), "TIEN_MAT");
-        cardPanel.add(taoPanelChuyenKhoan(), "CHUYEN_KHOAN");
+		if (!file.exists()) {
+			System.out.println("Không tìm thấy ảnh: " + file.getAbsolutePath());
+			return null;
+		}
 
-        // Footer
-        JPanel footer = new JPanel(new BorderLayout());
-        footer.setOpaque(false);
+		ImageIcon icon = new ImageIcon(file.getAbsolutePath());
 
-        JButton btnHuy = new JButton("HỦY");
-        btnHuy.setFont(new Font("Arial", Font.BOLD, 14));
-        btnHuy.setPreferredSize(new Dimension(130, 48));
-        btnHuy.addActionListener(e -> quayLai.run());
-
-        JButton btnXacNhan = new JButton("XÁC NHẬN THANH TOÁN");
-        btnXacNhan.setFont(new Font("Arial", Font.BOLD, 15));
-        btnXacNhan.setPreferredSize(new Dimension(300, 48));
-        btnXacNhan.setBackground(VANG);
-        btnXacNhan.setForeground(CHU);
-        btnXacNhan.setFocusPainted(false);
-        btnXacNhan.setBorderPainted(false);
-        btnXacNhan.addActionListener(e -> xacNhan());
-
-        footer.add(btnHuy, BorderLayout.WEST);
-        footer.add(btnXacNhan, BorderLayout.EAST);
-
-        JPanel center = new JPanel(new BorderLayout(12, 12));
-        center.setOpaque(false);
-        center.add(totalPanel, BorderLayout.NORTH);
-        center.add(methodPanel, BorderLayout.CENTER);
+		Image img = icon.getImage().getScaledInstance(width, height, Image.SCALE_SMOOTH);
 
-        JPanel main = new JPanel(new BorderLayout(0, 12));
-        main.setOpaque(false);
-        main.add(center, BorderLayout.NORTH);
-        main.add(cardPanel, BorderLayout.CENTER);
-
-        root.add(header, BorderLayout.NORTH);
-        root.add(main, BorderLayout.CENTER);
-        root.add(footer, BorderLayout.SOUTH);
+		return new ImageIcon(img);
+	}
 
-        add(root, BorderLayout.CENTER);
-    }
-
-    private void styleMethodButton(JButton btn, boolean selected) {
-
-        btn.setFont(new Font("Arial", Font.BOLD, 14));
-        btn.setPreferredSize(new Dimension(0, 45));
-        btn.setFocusPainted(false);
-
-        btn.setBackground(selected ? VANG : Color.WHITE);
-        btn.setForeground(CHU);
-        btn.setBorder(BorderFactory.createLineBorder(
-                selected ? VANG : new Color(220, 220, 220), 2));
-    }
-
-    // ================= PANEL TIỀN MẶT =================
+	public ThanhToanUI(BigDecimal tongTien, BiFunction<String, BigDecimal, Boolean> xuLyThanhToan, Runnable quayLai) {
+		this.tongTien = tongTien;
+		this.xuLyThanhToan = xuLyThanhToan;
+		this.quayLai = quayLai;
 
-    private JPanel taoPanelTienMat() {
+		khoiTaoGiaoDien();
+	}
 
-        JPanel panel = new JPanel(new GridLayout(1, 2, 15, 0));
-        panel.setOpaque(false);
+	// ================= GIAO DIỆN CHÍNH =================
 
-        // Thông tin tiền mặt
-        JPanel info = taoCard();
+	private void khoiTaoGiaoDien() {
 
-        info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
+		setLayout(new BorderLayout());
 
-        JLabel lblTitle = taoLabel("THÔNG TIN TIỀN MẶT", 16, true);
-        JLabel lblNhap = taoLabel("Tiền khách đưa (VNĐ)", 14, true);
+		JPanel root = new JPanel(new BorderLayout(15, 15));
+		root.setBackground(NEN);
+		root.setBorder(BorderFactory.createEmptyBorder(20, 22, 20, 22));
 
-        txtTienKhachDua = new JTextField(
-                String.valueOf(tongTien));
+		// Header
+		JLabel title = new JLabel("THANH TOÁN ĐƠN HÀNG");
+		title.setFont(new Font("Arial", Font.BOLD, 23));
+		title.setForeground(CHU);
 
-        txtTienKhachDua.setFont(new Font("Arial", Font.BOLD, 27));
-        txtTienKhachDua.setHorizontalAlignment(SwingConstants.RIGHT);
-        txtTienKhachDua.setMaximumSize(
-                new Dimension(Integer.MAX_VALUE, 55));
+		JLabel subtitle = new JLabel("ULTRAMART - HỆ THỐNG THANH TOÁN POS");
+		subtitle.setFont(new Font("Arial", Font.PLAIN, 12));
+		subtitle.setForeground(Color.GRAY);
 
-        JLabel lblThua = taoLabel("TIỀN THỪA / CÒN THIẾU", 13, true);
+		JPanel header = new JPanel(new GridLayout(2, 1, 0, 5));
+		header.setOpaque(false);
+		header.add(title);
+		header.add(subtitle);
 
-        lblTienThua = taoLabel("0 đ", 24, true);
-        lblTienThua.setForeground(XANH);
+		// Tổng tiền
+		JPanel totalPanel = new JPanel(new BorderLayout());
+		totalPanel.setBackground(Color.WHITE);
+		totalPanel
+				.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(225, 225, 225)),
+						BorderFactory.createEmptyBorder(12, 18, 12, 18)));
 
-        lblTrangThaiTienMat = taoLabel(
-                "Đã đủ tiền thanh toán", 12, true);
-        lblTrangThaiTienMat.setForeground(XANH);
+		JLabel lblTongTitle = new JLabel("TỔNG THANH TOÁN");
+		lblTongTitle.setFont(new Font("Arial", Font.BOLD, 13));
+		lblTongTitle.setForeground(Color.GRAY);
 
-        info.add(lblTitle);
-        info.add(Box.createVerticalStrut(35));
-        info.add(lblNhap);
-        info.add(Box.createVerticalStrut(10));
-        info.add(txtTienKhachDua);
-        info.add(Box.createVerticalStrut(15));
+		JLabel lblTongTien = new JLabel(dinhDangTien.format(tongTien) + " đ");
+		lblTongTien.setFont(new Font("Arial", Font.BOLD, 28));
+		lblTongTien.setForeground(DO);
 
-        // Tiền gợi ý khách trả
-        info.add(taoLabel("TIỀN GỢI Ý KHÁCH TRẢ", 13, true));
-        info.add(Box.createVerticalStrut(8));
-        info.add(taoPanelTienGoiY());
+		totalPanel.add(lblTongTitle, BorderLayout.WEST);
+		totalPanel.add(lblTongTien, BorderLayout.EAST);
 
-        info.add(Box.createVerticalStrut(20));
-        info.add(lblThua);
-        info.add(Box.createVerticalStrut(10));
-        info.add(lblTienThua);
-        info.add(Box.createVerticalStrut(10));
-        info.add(lblTrangThaiTienMat);
+		// Chọn phương thức
+		JPanel methodPanel = new JPanel(new GridLayout(1, 2, 10, 0));
+		methodPanel.setOpaque(false);
 
-        txtTienKhachDua.getDocument().addDocumentListener(
-                new DocumentListener() {
-                    public void insertUpdate(DocumentEvent e) {
-                        capNhatTienThua();
-                    }
+		JButton btnTienMat = new JButton("TIỀN MẶT");
+		JButton btnChuyenKhoan = new JButton("CHUYỂN KHOẢN");
 
-                    public void removeUpdate(DocumentEvent e) {
-                        capNhatTienThua();
-                    }
+		btnTienMat.setIcon(layAnh("tienmat.png", 35, 35));
+		btnChuyenKhoan.setIcon(layAnh("nganhang.png", 35, 35));
 
-                    public void changedUpdate(DocumentEvent e) {
-                        capNhatTienThua();
-                    }
-                });
+		btnTienMat.setHorizontalTextPosition(SwingConstants.RIGHT);
+		btnChuyenKhoan.setHorizontalTextPosition(SwingConstants.RIGHT);
 
-        // Bàn phím số
-        JPanel keypadCard = taoCard();
-        keypadCard.setLayout(new BorderLayout(0, 12));
+		btnTienMat.setIconTextGap(10);
+		btnChuyenKhoan.setIconTextGap(10);
 
-        JLabel lblKeypad = taoLabel("BÀN PHÍM SỐ", 15, true);
+		styleMethodButton(btnTienMat, true);
+		styleMethodButton(btnChuyenKhoan, false);
 
-        JPanel keypad = new JPanel(new GridLayout(4, 3, 10, 10));
-        keypad.setOpaque(false);
+		btnTienMat.addActionListener(e -> {
+			phuongThuc = "TIEN_MAT";
+			cardLayout.show(cardPanel, "TIEN_MAT");
 
-        String[] phim = {
-            "7", "8", "9",
-            "4", "5", "6",
-            "1", "2", "3",
-            "C", "0", "⌫"
-        };
+			styleMethodButton(btnTienMat, true);
+			styleMethodButton(btnChuyenKhoan, false);
+		});
 
-        for (String p : phim) {
+		btnChuyenKhoan.addActionListener(e -> {
+			phuongThuc = "CHUYEN_KHOAN";
+			cardLayout.show(cardPanel, "CHUYEN_KHOAN");
 
-            JButton btn = new JButton(p);
-            btn.setFont(new Font("Arial", Font.BOLD, 22));
-            btn.setFocusPainted(false);
-            btn.setBackground(Color.WHITE);
-            btn.setPreferredSize(new Dimension(80, 65));
+			styleMethodButton(btnTienMat, false);
+			styleMethodButton(btnChuyenKhoan, true);
 
-            btn.addActionListener(e -> xuLyPhim(p));
-            keypad.add(btn);
-        }
+			if (lblQR.getIcon() == null) {
+				taoMaQR();
+			}
+		});
 
-        keypadCard.add(lblKeypad, BorderLayout.NORTH);
-        keypadCard.add(keypad, BorderLayout.CENTER);
+		methodPanel.add(btnTienMat);
+		methodPanel.add(btnChuyenKhoan);
 
-        panel.add(info);
-        panel.add(keypadCard);
+		// Card nội dung
+		cardLayout = new CardLayout();
+		cardPanel = new JPanel(cardLayout);
+		cardPanel.setOpaque(false);
 
-        capNhatTienThua();
+		cardPanel.add(taoPanelTienMat(), "TIEN_MAT");
+		cardPanel.add(taoPanelChuyenKhoan(), "CHUYEN_KHOAN");
 
-        return panel;
-    }
-    private JPanel taoPanelTienGoiY() {
+		// Footer
+		JPanel footer = new JPanel(new BorderLayout());
+		footer.setOpaque(false);
 
-        JPanel panel = new JPanel(new GridLayout(2, 2, 8, 8));
-        panel.setOpaque(false);
+		JButton btnHuy = new JButton("HỦY");
+		btnHuy.setFont(new Font("Arial", Font.BOLD, 14));
+		btnHuy.setPreferredSize(new Dimension(130, 48));
+		btnHuy.addActionListener(e -> quayLai.run());
 
-        // Các mức tiền gợi ý
-        long[] mucTien = {10000, 20000, 50000, 100000};
+		JButton btnXacNhan = new JButton("XÁC NHẬN THANH TOÁN");
+		btnXacNhan.setFont(new Font("Arial", Font.BOLD, 15));
+		btnXacNhan.setPreferredSize(new Dimension(300, 48));
+		btnXacNhan.setBackground(VANG);
+		btnXacNhan.setForeground(CHU);
+		btnXacNhan.setFocusPainted(false);
+		btnXacNhan.setBorderPainted(false);
+		btnXacNhan.addActionListener(e -> xacNhan());
 
-        java.util.LinkedHashSet<Long> danhSach = new java.util.LinkedHashSet<>();
+		footer.add(btnHuy, BorderLayout.WEST);
+		footer.add(btnXacNhan, BorderLayout.EAST);
 
-        for (long buoc : mucTien) {
+		JPanel center = new JPanel(new BorderLayout(12, 12));
+		center.setOpaque(false);
+		center.add(totalPanel, BorderLayout.NORTH);
+		center.add(methodPanel, BorderLayout.CENTER);
 
-            long tienGoiY = ((tongTien + buoc - 1) / buoc) * buoc;
+		JPanel main = new JPanel(new BorderLayout(0, 12));
+		main.setOpaque(false);
+		main.add(center, BorderLayout.NORTH);
+		main.add(cardPanel, BorderLayout.CENTER);
 
-            danhSach.add(tienGoiY);
-        }
+		root.add(header, BorderLayout.NORTH);
+		root.add(main, BorderLayout.CENTER);
+		root.add(footer, BorderLayout.SOUTH);
 
-        for (long tien : danhSach) {
+		add(root, BorderLayout.CENTER);
+	}
 
-            JButton btn = new JButton(
-                    dinhDangTien.format(tien) + " đ"
-            );
+	private void styleMethodButton(JButton btn, boolean selected) {
 
-            btn.setFont(new Font("Arial", Font.BOLD, 13));
-            btn.setBackground(new Color(255, 245, 215));
-            btn.setForeground(CHU);
-            btn.setFocusPainted(false);
-            btn.setBorder(BorderFactory.createLineBorder(VANG));
+		btn.setFont(new Font("Arial", Font.BOLD, 14));
+		btn.setPreferredSize(new Dimension(0, 45));
+		btn.setFocusPainted(false);
 
-            btn.addActionListener(e -> {
-                txtTienKhachDua.setText(String.valueOf(tien));
-                txtTienKhachDua.requestFocusInWindow();
-            });
+		btn.setBackground(selected ? VANG : Color.WHITE);
+		btn.setForeground(CHU);
+		btn.setBorder(BorderFactory.createLineBorder(selected ? VANG : new Color(220, 220, 220), 2));
+	}
 
-            panel.add(btn);
-        }
+	// ================= PANEL TIỀN MẶT =================
 
-        return panel;
-    }
-    // ================= PANEL CHUYỂN KHOẢN =================
+	private JPanel taoPanelTienMat() {
 
-    private JPanel taoPanelChuyenKhoan() {
+		JPanel panel = new JPanel(new GridLayout(1, 2, 15, 0));
+		panel.setOpaque(false);
 
-        JPanel panel = new JPanel(new GridLayout(1, 2, 15, 0));
-        panel.setOpaque(false);
+		// Thông tin tiền mặt
+		JPanel info = taoCard();
 
-        // QR
-        JPanel qrCard = taoCard();
-        qrCard.setLayout(new BorderLayout(10, 10));
+		info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
 
-        JLabel qrTitle = taoLabel(
-                "QUÉT MÃ QR THANH TOÁN", 15, true);
-        qrTitle.setHorizontalAlignment(SwingConstants.CENTER);
+		JLabel lblTitle = taoLabel("THÔNG TIN TIỀN MẶT", 16, true);
+		JLabel lblNhap = taoLabel("Tiền khách đưa (VNĐ)", 14, true);
 
-        lblQR = new JLabel(
-                layAnh("qr.png", 280, 280),
-                SwingConstants.CENTER
-        );
-        lblQR.setFont(new Font("Arial", Font.PLAIN, 13));
+		txtTienKhachDua = new JTextField(dinhDangTien.format(tongTien));
+		((AbstractDocument) txtTienKhachDua.getDocument()).setDocumentFilter(new BoLocTienMat());
 
-        JLabel qrNote = taoLabel(
-                "Sử dụng ứng dụng ngân hàng để quét mã", 12, false);
-        qrNote.setHorizontalAlignment(SwingConstants.CENTER);
+		txtTienKhachDua.setFont(new Font("Arial", Font.BOLD, 27));
+		txtTienKhachDua.setHorizontalAlignment(SwingConstants.RIGHT);
+		txtTienKhachDua.setMaximumSize(new Dimension(Integer.MAX_VALUE, 55));
 
-        qrCard.add(qrTitle, BorderLayout.NORTH);
-        qrCard.add(lblQR, BorderLayout.CENTER);
-        qrCard.add(qrNote, BorderLayout.SOUTH);
+		JLabel lblThua = taoLabel("TIỀN THỪA / CÒN THIẾU", 13, true);
 
-        // Thông tin ngân hàng
-        JPanel bankCard = taoCard();
-        bankCard.setLayout(new BoxLayout(bankCard, BoxLayout.Y_AXIS));
+		lblTienThua = taoLabel("0 đ", 24, true);
+		lblTienThua.setForeground(XANH);
 
-        JLabel bankTitle = taoLabel(
-                "THÔNG TIN TÀI KHOẢN", 15, true);
+		lblTrangThaiTienMat = taoLabel("Đã đủ tiền thanh toán", 12, true);
+		lblTrangThaiTienMat.setForeground(XANH);
 
-        bankCard.add(bankTitle);
-        bankCard.add(Box.createVerticalStrut(25));
+		info.add(lblTitle);
+		info.add(Box.createVerticalStrut(35));
+		info.add(lblNhap);
+		info.add(Box.createVerticalStrut(10));
+		info.add(txtTienKhachDua);
+		info.add(Box.createVerticalStrut(15));
 
-        themThongTin(bankCard, "Ngân hàng", TEN_NGAN_HANG);
-        themThongTin(bankCard, "Số tài khoản", SO_TAI_KHOAN);
-        themThongTin(bankCard, "Chủ tài khoản", TEN_TAI_KHOAN);
+		// Tiền gợi ý khách trả
+		info.add(taoLabel("TIỀN GỢI Ý KHÁCH TRẢ", 13, true));
+		info.add(Box.createVerticalStrut(8));
+		info.add(taoPanelTienGoiY());
 
-        JLabel lblAmount = taoLabel("SỐ TIỀN CẦN CHUYỂN", 13, true);
-        JLabel lblAmountValue = taoLabel(
-                dinhDangTien.format(tongTien) + " đ", 24, true);
-        lblAmountValue.setForeground(DO);
+		info.add(Box.createVerticalStrut(20));
+		info.add(lblThua);
+		info.add(Box.createVerticalStrut(10));
+		info.add(lblTienThua);
+		info.add(Box.createVerticalStrut(10));
+		info.add(lblTrangThaiTienMat);
 
-        bankCard.add(Box.createVerticalStrut(15));
-        bankCard.add(lblAmount);
-        bankCard.add(Box.createVerticalStrut(8));
-        bankCard.add(lblAmountValue);
+		txtTienKhachDua.getDocument().addDocumentListener(new DocumentListener() {
+			public void insertUpdate(DocumentEvent e) {
+				capNhatTienThua();
+			}
 
-        themThongTin(bankCard, "Nội dung", "ULTRAMART");
+			public void removeUpdate(DocumentEvent e) {
+				capNhatTienThua();
+			}
 
-        JButton btnCopy = new JButton("SAO CHÉP SỐ TÀI KHOẢN");
-        btnCopy.setAlignmentX(Component.LEFT_ALIGNMENT);
-        btnCopy.addActionListener(e -> {
-            Toolkit.getDefaultToolkit().getSystemClipboard()
-                    .setContents(new StringSelection(SO_TAI_KHOAN), null);
+			public void changedUpdate(DocumentEvent e) {
+				capNhatTienThua();
+			}
+		});
 
-            JOptionPane.showMessageDialog(
-                    this, "Đã sao chép số tài khoản!");
-        });
+		// Bàn phím số
+		JPanel keypadCard = taoCard();
+		keypadCard.setLayout(new BorderLayout(0, 12));
 
-        bankCard.add(Box.createVerticalStrut(15));
-        bankCard.add(btnCopy);
+		JLabel lblKeypad = taoLabel("BÀN PHÍM SỐ", 15, true);
 
-        lblTrangThaiChuyenKhoan = taoLabel(
-                "● ĐANG CHỜ KHÁCH CHUYỂN KHOẢN", 12, true);
-        lblTrangThaiChuyenKhoan.setForeground(new Color(200, 140, 20));
+		JPanel keypad = new JPanel(new GridLayout(4, 3, 10, 10));
+		keypad.setOpaque(false);
 
-        bankCard.add(Box.createVerticalStrut(20));
-        bankCard.add(lblTrangThaiChuyenKhoan);
+		String[] phim = { "7", "8", "9", "4", "5", "6", "1", "2", "3", "C", "0", "⌫" };
 
-        panel.add(qrCard);
-        panel.add(bankCard);
+		for (String p : phim) {
 
-        return panel;
-    }
+			JButton btn = new JButton(p);
+			btn.setFont(new Font("Arial", Font.BOLD, 22));
+			btn.setFocusPainted(false);
+			btn.setBackground(Color.WHITE);
+			btn.setPreferredSize(new Dimension(80, 65));
 
-    private JPanel taoCard() {
+			btn.addActionListener(e -> xuLyPhim(p));
+			keypad.add(btn);
+		}
 
-        JPanel panel = new JPanel();
-        panel.setBackground(Color.WHITE);
-        panel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(225, 225, 225)),
-                BorderFactory.createEmptyBorder(18, 18, 18, 18)
-        ));
+		keypadCard.add(lblKeypad, BorderLayout.NORTH);
+		keypadCard.add(keypad, BorderLayout.CENTER);
 
-        return panel;
-    }
+		panel.add(info);
+		panel.add(keypadCard);
 
-    private JLabel taoLabel(String text, int size, boolean bold) {
+		capNhatTienThua();
 
-        JLabel label = new JLabel(text);
-        label.setFont(new Font("Arial",
-                bold ? Font.BOLD : Font.PLAIN, size));
-        label.setForeground(CHU);
+		return panel;
+	}
 
-        return label;
-    }
+	private JPanel taoPanelTienGoiY() {
 
-    private void themThongTin(JPanel panel,
-                              String title, String value) {
+		JPanel panel = new JPanel(new GridLayout(2, 2, 8, 8));
+		panel.setOpaque(false);
 
-        panel.add(Box.createVerticalStrut(13));
-        panel.add(taoLabel(title, 12, false));
-        panel.add(Box.createVerticalStrut(5));
-        panel.add(taoLabel(value, 15, true));
-    }
+		// Các mức tiền gợi ý
+		long[] mucTien = { 10000, 20000, 50000, 100000 };
 
-    // ================= BÀN PHÍM SỐ =================
+		java.util.LinkedHashSet<Long> danhSach = new java.util.LinkedHashSet<>();
 
-    private void xuLyPhim(String phim) {
+		for (long buoc : mucTien) {
 
-        String hienTai = txtTienKhachDua.getText();
+			long tienGoiY = tongTien.divide(BigDecimal.valueOf(buoc), 0, RoundingMode.CEILING).longValueExact() * buoc;
 
-        if (phim.equals("C")) {
-            txtTienKhachDua.setText("");
+			danhSach.add(tienGoiY);
+		}
 
-        } else if (phim.equals("⌫")) {
+		for (long tien : danhSach) {
 
-            if (!hienTai.isEmpty()) {
-                txtTienKhachDua.setText(
-                        hienTai.substring(0, hienTai.length() - 1));
-            }
+			JButton btn = new JButton(dinhDangTien.format(tien) + " đ");
 
-        } else if (hienTai.length() < 15) {
-            txtTienKhachDua.setText(hienTai + phim);
-        }
+			btn.setFont(new Font("Arial", Font.BOLD, 13));
+			btn.setBackground(new Color(255, 245, 215));
+			btn.setForeground(CHU);
+			btn.setFocusPainted(false);
+			btn.setBorder(BorderFactory.createLineBorder(VANG));
 
-        txtTienKhachDua.requestFocusInWindow();
-    }
+			btn.addActionListener(e -> {
+				txtTienKhachDua.setText(String.valueOf(tien));
+				txtTienKhachDua.requestFocusInWindow();
+			});
 
-    private long layTienKhachDua() {
+			panel.add(btn);
+		}
 
-        String s = txtTienKhachDua.getText()
-                .replaceAll("[^0-9]", "");
+		return panel;
+	}
+	// ================= PANEL CHUYỂN KHOẢN =================
 
-        if (s.isEmpty()) return 0;
+	private JPanel taoPanelChuyenKhoan() {
 
-        try {
-            return Long.parseLong(s);
-        } catch (NumberFormatException e) {
-            return Long.MAX_VALUE;
-        }
-    }
+		JPanel panel = new JPanel(new GridLayout(1, 2, 15, 0));
+		panel.setOpaque(false);
 
-    private void capNhatTienThua() {
+		// QR
+		JPanel qrCard = taoCard();
+		qrCard.setLayout(new BorderLayout(10, 10));
 
-        long tienDua = layTienKhachDua();
+		JLabel qrTitle = taoLabel("QUÉT MÃ QR THANH TOÁN", 15, true);
+		qrTitle.setHorizontalAlignment(SwingConstants.CENTER);
 
-        if (tienDua >= tongTien) {
+		lblQR = new JLabel(layAnh("qr.png", 280, 280), SwingConstants.CENTER);
+		lblQR.setFont(new Font("Arial", Font.PLAIN, 13));
 
-            lblTienThua.setText(
-                    dinhDangTien.format(tienDua - tongTien) + " đ");
+		JLabel qrNote = taoLabel("Sử dụng ứng dụng ngân hàng để quét mã", 12, false);
+		qrNote.setHorizontalAlignment(SwingConstants.CENTER);
 
-            lblTienThua.setForeground(XANH);
-            lblTrangThaiTienMat.setText("Đã đủ tiền thanh toán");
-            lblTrangThaiTienMat.setForeground(XANH);
+		qrCard.add(qrTitle, BorderLayout.NORTH);
+		qrCard.add(lblQR, BorderLayout.CENTER);
+		qrCard.add(qrNote, BorderLayout.SOUTH);
 
-        } else {
+		// Thông tin ngân hàng
+		JPanel bankCard = taoCard();
+		bankCard.setLayout(new BoxLayout(bankCard, BoxLayout.Y_AXIS));
 
-            lblTienThua.setText(
-                    "Còn thiếu: "
-                    + dinhDangTien.format(tongTien - tienDua) + " đ");
+		JLabel bankTitle = taoLabel("THÔNG TIN TÀI KHOẢN", 15, true);
 
-            lblTienThua.setForeground(DO);
-            lblTrangThaiTienMat.setText("Chưa đủ tiền thanh toán");
-            lblTrangThaiTienMat.setForeground(DO);
-        }
-    }
+		bankCard.add(bankTitle);
+		bankCard.add(Box.createVerticalStrut(25));
 
-    // ================= TẠO MÃ QR =================
+		themThongTin(bankCard, "Ngân hàng", TEN_NGAN_HANG);
+		themThongTin(bankCard, "Số tài khoản", SO_TAI_KHOAN);
+		themThongTin(bankCard, "Chủ tài khoản", TEN_TAI_KHOAN);
 
-    private void taoMaQR() {
+		JLabel lblAmount = taoLabel("SỐ TIỀN CẦN CHUYỂN", 13, true);
+		JLabel lblAmountValue = taoLabel(dinhDangTien.format(tongTien) + " đ", 24, true);
+		lblAmountValue.setForeground(DO);
 
-        try {
-            String urlQR = "https://img.vietqr.io/image/"
-                    + BANK_ID + "-" + SO_TAI_KHOAN
-                    + "-compact2.png?amount=" + tongTien
-                    + "&addInfo=" + URLEncoder.encode(
-                            "ULTRAMART",
-                            StandardCharsets.UTF_8)
-                    + "&accountName=" + URLEncoder.encode(
-                            TEN_TAI_KHOAN,
-                            StandardCharsets.UTF_8);
+		bankCard.add(Box.createVerticalStrut(15));
+		bankCard.add(lblAmount);
+		bankCard.add(Box.createVerticalStrut(8));
+		bankCard.add(lblAmountValue);
 
-            SwingWorker<Image, Void> worker =
-                    new SwingWorker<Image, Void>() {
+		themThongTin(bankCard, "Nội dung", "ULTRAMART");
 
-                @Override
-                protected Image doInBackground() throws Exception {
+		JButton btnCopy = new JButton("SAO CHÉP SỐ TÀI KHOẢN");
+		btnCopy.setAlignmentX(Component.LEFT_ALIGNMENT);
+		btnCopy.addActionListener(e -> {
+			Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(SO_TAI_KHOAN), null);
 
-                    BufferedImage image = ImageIO.read(
-                            new URL(urlQR));
+			JOptionPane.showMessageDialog(this, "Đã sao chép số tài khoản!");
+		});
 
-                    if (image == null) {
-                        throw new Exception("Không tải được QR");
-                    }
+		bankCard.add(Box.createVerticalStrut(15));
+		bankCard.add(btnCopy);
 
-                    return image.getScaledInstance(
-                            280, 280, Image.SCALE_SMOOTH);
-                }
+		lblTrangThaiChuyenKhoan = taoLabel("● ĐANG CHỜ KHÁCH CHUYỂN KHOẢN", 12, true);
+		lblTrangThaiChuyenKhoan.setForeground(new Color(200, 140, 20));
 
-                @Override
-                protected void done() {
+		bankCard.add(Box.createVerticalStrut(20));
+		bankCard.add(lblTrangThaiChuyenKhoan);
 
-                    try {
-                        lblQR.setText("");
-                        lblQR.setIcon(new ImageIcon(get()));
+		panel.add(qrCard);
+		panel.add(bankCard);
 
-                    } catch (Exception e) {
-                        lblQR.setIcon(null);
-                        lblQR.setText(
-                                "<html><center>Không tải được mã QR"
-                                + "<br>Kiểm tra kết nối Internet</center></html>");
-                    }
-                }
-            };
+		return panel;
+	}
 
-            worker.execute();
+	private JPanel taoCard() {
 
-        } catch (Exception e) {
-            lblQR.setText("Không thể tạo mã QR");
-        }
-    }
+		JPanel panel = new JPanel();
+		panel.setBackground(Color.WHITE);
+		panel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(225, 225, 225)),
+				BorderFactory.createEmptyBorder(18, 18, 18, 18)));
 
-    // ================= XÁC NHẬN THANH TOÁN =================
+		return panel;
+	}
 
-    private void xacNhan() {
+	private JLabel taoLabel(String text, int size, boolean bold) {
 
-        if (phuongThuc.equals("TIEN_MAT")) {
+		JLabel label = new JLabel(text);
+		label.setFont(new Font("Arial", bold ? Font.BOLD : Font.PLAIN, size));
+		label.setForeground(CHU);
 
-            long tienDua = layTienKhachDua();
+		return label;
+	}
 
-            if (tienDua < tongTien) {
-                JOptionPane.showMessageDialog(
-                        this,
-                        "Số tiền khách đưa chưa đủ!",
-                        "Thông báo",
-                        JOptionPane.WARNING_MESSAGE
-                );
-                return;
-            }
+	private void themThongTin(JPanel panel, String title, String value) {
 
-            int chon = JOptionPane.showConfirmDialog(
-                    this,
-                    "Tổng thanh toán: "
-                    + dinhDangTien.format(tongTien) + " đ\n"
-                    + "Khách đưa: "
-                    + dinhDangTien.format(tienDua) + " đ\n"
-                    + "Tiền thừa: "
-                    + dinhDangTien.format(tienDua - tongTien)
-                    + " đ\n\nXác nhận hoàn tất thanh toán?",
-                    "Xác nhận thanh toán",
-                    JOptionPane.YES_NO_OPTION
-            );
+		panel.add(Box.createVerticalStrut(13));
+		panel.add(taoLabel(title, 12, false));
+		panel.add(Box.createVerticalStrut(5));
+		panel.add(taoLabel(value, 15, true));
+	}
 
-            if (chon != JOptionPane.YES_OPTION) return;
+	// ================= BÀN PHÍM SỐ =================
 
-        } else {
+	private void xuLyPhim(String phim) {
 
-            int chon = JOptionPane.showConfirmDialog(
-                    this,
-                    "Bạn đã kiểm tra tài khoản ngân hàng và xác nhận "
-                    + "đã nhận đủ "
-                    + dinhDangTien.format(tongTien)
-                    + " đ chưa?\n\n"
-                    + "Xác nhận hoàn tất thanh toán?",
-                    "Xác nhận chuyển khoản",
-                    JOptionPane.YES_NO_OPTION,
-                    JOptionPane.WARNING_MESSAGE
-            );
+		String hienTai = txtTienKhachDua.getText().replace(",", "");
 
-            if (chon != JOptionPane.YES_OPTION) return;
-        }
+		if (phim.equals("C")) {
+			txtTienKhachDua.setText("");
 
-        // Dùng chung callback lưu hóa đơn
-        String giaTriPhuongThuc = phuongThuc.equals("TIEN_MAT") ? "Tiền mặt" : "Ngân hàng";
-        if (xuLyThanhToan != null && Boolean.TRUE.equals(xuLyThanhToan.apply(giaTriPhuongThuc))) {
-            quayLai.run();
-        }
-    }
+		} else if (phim.equals("⌫")) {
+
+			if (!hienTai.isEmpty()) {
+				txtTienKhachDua.setText(hienTai.substring(0, hienTai.length() - 1));
+			}
+
+		} else {
+			txtTienKhachDua.setText(hienTai + phim);
+		}
+
+		txtTienKhachDua.requestFocusInWindow();
+	}
+
+	private final class BoLocTienMat extends DocumentFilter {
+		@Override
+		public void insertString(FilterBypass fb, int offset, String text, AttributeSet attr)
+				throws BadLocationException {
+			replace(fb, offset, 0, text, attr);
+		}
+
+		@Override
+		public void remove(FilterBypass fb, int offset, int length) throws BadLocationException {
+			replace(fb, offset, length, "", null);
+		}
+
+		@Override
+		public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attr)
+				throws BadLocationException {
+			String cu = fb.getDocument().getText(0, fb.getDocument().getLength());
+			String soCu = cu.replace(",", "");
+			int dau = cu.substring(0, offset).replace(",", "").length();
+			int cuoi = cu.substring(0, offset + length).replace(",", "").length();
+			String chen = text == null ? "" : text.replace(",", "").trim();
+
+			// Backspace/Delete cạnh dấu phẩy sẽ xóa chữ số kế bên dấu.
+			if (length == 1 && chen.isEmpty() && cu.charAt(offset) == ','
+					&& txtTienKhachDua.getSelectionStart() == txtTienKhachDua.getSelectionEnd()) {
+				if (txtTienKhachDua.getCaretPosition() > offset)
+					dau--;
+				else
+					cuoi++;
+			}
+
+			String soMoi = soCu.substring(0, dau) + chen + soCu.substring(cuoi);
+			if (!soMoi.isEmpty() && !soMoi.matches("[0-9]{1,16}(\\.[0-9]{0,2})?"))
+				return;
+			int dauCham = soMoi.indexOf('.');
+			String phanNguyen = dauCham < 0 ? soMoi : soMoi.substring(0, dauCham);
+			String phanLe = dauCham < 0 ? "" : soMoi.substring(dauCham);
+			String hienThi = phanNguyen.replaceAll("(?<=\\d)(?=(?:\\d{3})+$)", ",") + phanLe;
+
+			int soKyTuTruocConTro = dau + chen.length();
+			int viTri = 0;
+			for (int dem = 0; dem < soKyTuTruocConTro && viTri < hienThi.length(); viTri++) {
+				if (hienThi.charAt(viTri) != ',')
+					dem++;
+			}
+			fb.replace(0, cu.length(), hienThi, attr);
+			int viTriMoi = viTri;
+			SwingUtilities.invokeLater(() -> {
+				if (hienThi.equals(txtTienKhachDua.getText())) {
+					txtTienKhachDua.setCaretPosition(viTriMoi);
+				}
+			});
+		}
+	}
+
+	private BigDecimal layTienKhachDua() {
+		String s = txtTienKhachDua.getText().replace(",", "").trim();
+		if (!s.matches("[0-9]{1,16}(\\.[0-9]{1,2})?"))
+			return BigDecimal.valueOf(-1);
+		return new BigDecimal(s);
+	}
+
+	private void capNhatTienThua() {
+
+		BigDecimal tienDua = layTienKhachDua();
+
+		if (tienDua.compareTo(tongTien) >= 0) {
+
+			lblTienThua.setText(dinhDangTien.format(tienDua.subtract(tongTien)) + " đ");
+
+			lblTienThua.setForeground(XANH);
+			lblTrangThaiTienMat.setText("Đã đủ tiền thanh toán");
+			lblTrangThaiTienMat.setForeground(XANH);
+
+		} else {
+
+			lblTienThua.setText(
+					"Còn thiếu: " + dinhDangTien.format(tongTien.subtract(tienDua.max(BigDecimal.ZERO))) + " đ");
+
+			lblTienThua.setForeground(DO);
+			lblTrangThaiTienMat.setText("Chưa đủ tiền thanh toán");
+			lblTrangThaiTienMat.setForeground(DO);
+		}
+	}
+
+	// ================= TẠO MÃ QR =================
+
+	private void taoMaQR() {
+
+		try {
+			String urlQR = "https://img.vietqr.io/image/" + BANK_ID + "-" + SO_TAI_KHOAN + "-compact2.png?amount="
+					+ tongTien.stripTrailingZeros().toPlainString() + "&addInfo="
+					+ URLEncoder.encode("ULTRAMART", StandardCharsets.UTF_8) + "&accountName="
+					+ URLEncoder.encode(TEN_TAI_KHOAN, StandardCharsets.UTF_8);
+
+			SwingWorker<Image, Void> worker = new SwingWorker<Image, Void>() {
+
+				@Override
+				protected Image doInBackground() throws Exception {
+
+					BufferedImage image = ImageIO.read(new URL(urlQR));
+
+					if (image == null) {
+						throw new Exception("Không tải được QR");
+					}
+
+					return image.getScaledInstance(280, 280, Image.SCALE_SMOOTH);
+				}
+
+				@Override
+				protected void done() {
+
+					try {
+						lblQR.setText("");
+						lblQR.setIcon(new ImageIcon(get()));
+
+					} catch (Exception e) {
+						lblQR.setIcon(null);
+						lblQR.setText(
+								"<html><center>Không tải được mã QR" + "<br>Kiểm tra kết nối Internet</center></html>");
+					}
+				}
+			};
+
+			worker.execute();
+
+		} catch (Exception e) {
+			lblQR.setText("Không thể tạo mã QR");
+		}
+	}
+
+	// ================= XÁC NHẬN THANH TOÁN =================
+
+	private void xacNhan() {
+
+		if (phuongThuc.equals("TIEN_MAT")) {
+
+			BigDecimal tienDua = layTienKhachDua();
+
+			if (tienDua.compareTo(tongTien) < 0) {
+				JOptionPane.showMessageDialog(this, "Số tiền khách đưa chưa đủ!", "Thông báo",
+						JOptionPane.WARNING_MESSAGE);
+				return;
+			}
+
+			int chon = JOptionPane.showConfirmDialog(this,
+					"Tổng thanh toán: " + dinhDangTien.format(tongTien) + " đ\n" + "Khách đưa: "
+							+ dinhDangTien.format(tienDua) + " đ\n" + "Tiền thừa: "
+							+ dinhDangTien.format(tienDua.subtract(tongTien)) + " đ\n\nXác nhận hoàn tất thanh toán?",
+					"Xác nhận thanh toán", JOptionPane.YES_NO_OPTION);
+
+			if (chon != JOptionPane.YES_OPTION)
+				return;
+
+		} else {
+
+			int chon = JOptionPane.showConfirmDialog(this,
+					"Bạn đã kiểm tra tài khoản ngân hàng và xác nhận " + "đã nhận đủ " + dinhDangTien.format(tongTien)
+							+ " đ chưa?\n\n" + "Xác nhận hoàn tất thanh toán?",
+					"Xác nhận chuyển khoản", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+
+			if (chon != JOptionPane.YES_OPTION)
+				return;
+		}
+
+		// Dùng chung callback lưu hóa đơn
+		String giaTriPhuongThuc = phuongThuc.equals("TIEN_MAT") ? "Tiền mặt" : "Ngân hàng";
+		if (xuLyThanhToan != null && Boolean.TRUE.equals(
+				xuLyThanhToan.apply(giaTriPhuongThuc, phuongThuc.equals("TIEN_MAT") ? layTienKhachDua() : tongTien))) {
+			quayLai.run();
+		}
+	}
 }
