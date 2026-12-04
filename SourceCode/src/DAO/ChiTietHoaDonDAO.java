@@ -1,143 +1,148 @@
-
 package DAO;
 
+import ConnectDB.Connect;
 import Entity.ChiTietHoaDon;
+import Entity.HoaDon;
+import Entity.SanPham;
+
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
-
-import ConnectDB.Connect;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 public class ChiTietHoaDonDAO {
 
-    // Lấy danh sách chi tiết theo mã hóa đơn
-    public List<ChiTietHoaDon> getByMaHD(String maHD) {
-        List<ChiTietHoaDon> dsChiTiet = new ArrayList<>();
+	private static final String SQL_DOC = """
+			SELECT ct.maSP, sp.tenSP, ct.soLuong, ct.donGia,
+			       ct.phanTramThue, ct.thanhTien,
+			       ct.tienThue, ct.tienChietKhau, h.giaDaGomVat
+			FROM dbo.ChiTietHoaDon ct
+			JOIN dbo.HoaDon h ON h.maHD = ct.maHD
+			JOIN dbo.SanPham sp ON sp.maSP = ct.maSP
+			WHERE ct.maHD = ?
+			ORDER BY ct.maSP
+			""";
 
-        String sql = """
-            SELECT maHD, maSP, soLuong, donGia, thanhTien,
-                   phanTramThue, tienThue, tienChietKhau
-            FROM ChiTietHoaDon
-            WHERE maHD = ?
-            ORDER BY maSP
-            """;
+	private static final String SQL_THEM = """
+			INSERT INTO dbo.ChiTietHoaDon
+			    (maHD, maSP, soLuong, donGia, thanhTien,
+			     phanTramThue, tienThue, tienChietKhau)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+			""";
 
-        try (Connection conn = Connect.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+	// Màn hình xem chi tiết gọi hàm này khi chỉ có mã hóa đơn.
+	public List<ChiTietHoaDon> getByMaHD(String maHD) throws SQLException {
+		HoaDon hoaDon = new HoaDon();
+		hoaDon.setMaHD(maHD);
 
-            ps.setString(1, maHD);
+		try (Connection con = Connect.moKetNoiMoi()) {
+			docChiTiet(con, hoaDon);
+		}
 
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    ChiTietHoaDon ct = new ChiTietHoaDon();
+		return hoaDon.getDsChiTiet();
+	}
 
-                    ct.setMaHD(rs.getString("maHD"));
-                    ct.setMaSP(rs.getString("maSP"));
-                    ct.setSoLuong(rs.getInt("soLuong"));
-                    ct.setDonGia(rs.getDouble("donGia"));
-                    ct.setThanhTien(rs.getDouble("thanhTien"));
-                    ct.setPhanTramThue(rs.getDouble("phanTramThue"));
-                    ct.setTienThue(rs.getDouble("tienThue"));
-                    ct.setTienChietKhau(rs.getDouble("tienChietKhau"));
+	// Dùng khi DAO đã có hóa đơn cha và cần nạp danh sách dòng hàng.
+	void docChiTiet(Connection con, HoaDon hoaDon) throws SQLException {
+		try (PreparedStatement ps = con.prepareStatement(SQL_DOC)) {
+			ps.setString(1, hoaDon.getMaHD());
 
-                    dsChiTiet.add(ct);
-                }
-            }
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					hoaDon.setGiaDaGomVat(rs.getBoolean("giaDaGomVat"));
+					SanPham sanPham = new SanPham();
+					sanPham.setMaSP(rs.getString("maSP"));
+					sanPham.setTenSP(rs.getString("tenSP"));
 
-        } catch (SQLException e) {
-            System.err.println("Lỗi lấy chi tiết hóa đơn: " + e.getMessage());
-        }
+					ChiTietHoaDon chiTiet = new ChiTietHoaDon(hoaDon, sanPham, rs.getInt("soLuong"),
+							docSo(rs, "donGia"), docSo(rs, "phanTramThue"), docSo(rs, "thanhTien"),
+							docSo(rs, "tienThue"), docSo(rs, "tienChietKhau"));
 
-        return dsChiTiet;
-    }
+					hoaDon.themChiTiet(chiTiet);
+				}
+			}
+		}
+		Map<String, List<String>> serialTheoSanPham = new HashMap<>();
+		try (PreparedStatement ps = con.prepareStatement("""
+				SELECT maSP, soSerial FROM dbo.ChiTietHoaDonSerial
+				WHERE maHD = ? ORDER BY maSP, soSerial
+				""")) {
+			ps.setString(1, hoaDon.getMaHD());
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					serialTheoSanPham.computeIfAbsent(rs.getString("maSP"), ma -> new ArrayList<>())
+							.add(rs.getString("soSerial"));
+				}
+			}
+		}
+		for (ChiTietHoaDon ct : hoaDon.getDsChiTiet()) {
+			ct.ganSerial(serialTheoSanPham.getOrDefault(ct.getSanPham().getMaSP(), List.of()));
+		}
+	}
 
-    // Thêm chi tiết hóa đơn
-    public boolean them(ChiTietHoaDon ct) {
-        if (ct == null || ct.kiemTraHopLe() != null) return false;
+	// HoaDonDAO truyền vào kết nối của giao dịch đang lưu hóa đơn.
+	void them(Connection con, ChiTietHoaDon chiTiet) throws SQLException {
+		try (PreparedStatement ps = con.prepareStatement(SQL_THEM)) {
+			ps.setString(1, chiTiet.getHoaDon().getMaHD());
+			ps.setString(2, chiTiet.getSanPham().getMaSP());
+			ps.setInt(3, chiTiet.getSoLuong());
+			ps.setBigDecimal(4, chiTiet.getDonGia());
+			ps.setBigDecimal(5, chiTiet.getThanhTien());
+			ps.setBigDecimal(6, chiTiet.getPhanTramThue());
+			ps.setBigDecimal(7, chiTiet.getTienThue());
+			ps.setBigDecimal(8, chiTiet.getTienChietKhau());
 
-        String sql = """
-            INSERT INTO ChiTietHoaDon
-                (maHD, maSP, soLuong, donGia, thanhTien,
-                 phanTramThue, tienThue, tienChietKhau)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """;
+			if (ps.executeUpdate() != 1) {
+				throw new SQLException("Không lưu được dòng chi tiết hóa đơn.");
+			}
+		}
+	}
 
-        try (Connection conn = Connect.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+	void luuSerial(Connection con, ChiTietHoaDon ct) throws SQLException {
+		String maSP = ct.getSanPham().getMaSP();
+		boolean batBuoc;
+		try (PreparedStatement ps = con.prepareStatement("SELECT quanLySerial FROM dbo.SanPham WHERE maSP = ?")) {
+			ps.setString(1, maSP);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (!rs.next())
+					throw new SQLException("Không tìm thấy sản phẩm " + maSP);
+				batBuoc = rs.getBoolean(1);
+			}
+		}
+		List<String> serial = ct.getDsSerial();
+		if (serial.size() != (batBuoc ? ct.getSoLuong() : 0)) {
+			throw new SQLException("Số serial không khớp yêu cầu của sản phẩm " + maSP);
+		}
+		if (serial.isEmpty())
+			return;
 
-            ps.setString(1, ct.getMaHD());
-            ps.setString(2, ct.getMaSP());
-            ps.setInt(3, ct.getSoLuong());
-            ps.setDouble(4, ct.getDonGia());
-            ps.setDouble(5, ct.getThanhTien());
-            ps.setDouble(6, ct.getPhanTramThue());
-            ps.setDouble(7, ct.getTienThue());
-            ps.setDouble(8, ct.getTienChietKhau());
+		Set<String> daNhap = new HashSet<>();
+		try (PreparedStatement ps = con
+				.prepareStatement("INSERT INTO dbo.ChiTietHoaDonSerial(maHD, maSP, soSerial) VALUES (?, ?, ?)")) {
+			for (String ma : serial) {
+				String giaTri = ma.trim();
+				if (giaTri.isEmpty() || giaTri.length() > 100 || !daNhap.add(giaTri.toUpperCase(Locale.ROOT))) {
+					throw new SQLException("Serial không hợp lệ hoặc trùng trong dòng " + maSP);
+				}
+				ps.setString(1, ct.getHoaDon().getMaHD());
+				ps.setString(2, maSP);
+				ps.setNString(3, giaTri);
+				ps.addBatch();
+			}
+			ps.executeBatch();
+		}
+	}
 
-            return ps.executeUpdate() > 0;
-
-        } catch (SQLException e) {
-            System.err.println("Lỗi thêm chi tiết hóa đơn: " + e.getMessage());
-            return false;
-        }
-    }
-
-    // Cập nhật chi tiết hóa đơn
-    public boolean capNhat(ChiTietHoaDon ct) {
-        if (ct == null || ct.kiemTraHopLe() != null) return false;
-
-        String sql = """
-            UPDATE ChiTietHoaDon
-            SET soLuong = ?,
-                donGia = ?,
-                thanhTien = ?,
-                phanTramThue = ?,
-                tienThue = ?,
-                tienChietKhau = ?
-            WHERE maHD = ? AND maSP = ?
-            """;
-
-        try (Connection conn = Connect.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-
-            ps.setInt(1, ct.getSoLuong());
-            ps.setDouble(2, ct.getDonGia());
-            ps.setDouble(3, ct.getThanhTien());
-            ps.setDouble(4, ct.getPhanTramThue());
-            ps.setDouble(5, ct.getTienThue());
-            ps.setDouble(6, ct.getTienChietKhau());
-            ps.setString(7, ct.getMaHD());
-            ps.setString(8, ct.getMaSP());
-
-            return ps.executeUpdate() > 0;
-
-        } catch (SQLException e) {
-            System.err.println("Lỗi cập nhật chi tiết hóa đơn: " + e.getMessage());
-            return false;
-        }
-    }
-
-    // Xóa một sản phẩm khỏi chi tiết hóa đơn
-    public boolean xoa(String maHD, String maSP) {
-        String sql = """
-            DELETE FROM ChiTietHoaDon
-            WHERE maHD = ? AND maSP = ?
-            """;
-
-        try (Connection conn = Connect.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-
-            ps.setString(1, maHD);
-            ps.setString(2, maSP);
-
-            return ps.executeUpdate() > 0;
-
-        } catch (SQLException e) {
-            System.err.println("Lỗi xóa chi tiết hóa đơn: " + e.getMessage());
-            return false;
-        }
-    }
+	private BigDecimal docSo(ResultSet rs, String tenCot) throws SQLException {
+		BigDecimal giaTri = rs.getBigDecimal(tenCot);
+		return giaTri == null ? BigDecimal.ZERO : giaTri;
+	}
 }

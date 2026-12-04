@@ -1,34 +1,73 @@
 package Entity;
 
-
-
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.Collections;
 import java.util.List;
-import java.util.Set;
+import java.util.Objects;
 
 public class HoaDon {
 	private String maHD;
+	private boolean giaDaGomVat;
 	private LocalDateTime ngayLap;
 	private String phuongThucTT;
 	private String trangThai;
-	private double tongTien;
-	private double tienKhachTra;
-	private double tienDatCoc;
-	private String maNV;
-	private String maKH;
-	private String maUD;
 
-	private List<ChiTietHoaDon> dsChiTiet = new ArrayList<>();
+	private BigDecimal tongTien = BigDecimal.ZERO;
+	private BigDecimal tienKhachTra = BigDecimal.ZERO;
+	private BigDecimal tienDatCoc = BigDecimal.ZERO;
+
+	private NhanVien nhanVienLap;
+	private KhachHang khachHang;
+	private UuDai uuDai;
+
+	private final List<ChiTietHoaDon> dsChiTiet = new ArrayList<>();
 
 	public HoaDon() {
 	}
+
+	public HoaDon(String maHD, LocalDateTime ngayLap, String phuongThucTT, String trangThai, BigDecimal tongTien,
+			BigDecimal tienKhachTra, BigDecimal tienDatCoc, NhanVien nhanVienLap, KhachHang khachHang, UuDai uuDai,
+			List<ChiTietHoaDon> dsChiTiet) {
+		this.maHD = maHD;
+		this.ngayLap = ngayLap;
+		this.phuongThucTT = phuongThucTT;
+		this.trangThai = trangThai;
+		this.tongTien = tongTien;
+		this.tienKhachTra = tienKhachTra;
+		this.tienDatCoc = tienDatCoc;
+		this.nhanVienLap = nhanVienLap;
+		this.khachHang = khachHang;
+		this.uuDai = uuDai;
+
+		if (dsChiTiet != null) {
+			for (ChiTietHoaDon chiTiet : dsChiTiet) {
+				themChiTiet(chiTiet);
+			}
+		}
+	}
+
+	/** Constructor đầy đủ, gồm cả kiểu giá dùng khi lưu hóa đơn. */
+	public HoaDon(String maHD, LocalDateTime ngayLap, String phuongThucTT, String trangThai,
+			BigDecimal tongTien, BigDecimal tienKhachTra, BigDecimal tienDatCoc,
+			NhanVien nhanVienLap, KhachHang khachHang, UuDai uuDai,
+			List<ChiTietHoaDon> dsChiTiet, boolean giaDaGomVat) {
+		this(maHD, ngayLap, phuongThucTT, trangThai, tongTien, tienKhachTra, tienDatCoc,
+				nhanVienLap, khachHang, uuDai, dsChiTiet);
+		this.giaDaGomVat = giaDaGomVat;
+	}
+
+	public boolean isGiaDaGomVat() { return giaDaGomVat; }
+
+	// DAO đọc phiên bản giá đã lưu; Controller gán true cho hóa đơn mới.
+	public void setGiaDaGomVat(boolean value) { giaDaGomVat = value; }
 
 	public String getMaHD() {
 		return maHD;
 	}
 
+	// DAO gán mã khi cấp mã trong giao dịch lưu.
 	public void setMaHD(String maHD) {
 		this.maHD = maHD;
 	}
@@ -37,114 +76,62 @@ public class HoaDon {
 		return ngayLap;
 	}
 
-	public void setNgayLap(LocalDateTime ngayLap) {
-		this.ngayLap = ngayLap;
-	}
-
 	public String getPhuongThucTT() {
 		return phuongThucTT;
-	}
-
-	public void setPhuongThucTT(String phuongThucTT) {
-		this.phuongThucTT = phuongThucTT;
 	}
 
 	public String getTrangThai() {
 		return trangThai;
 	}
 
-	public void setTrangThai(String trangThai) {
-		this.trangThai = trangThai;
-	}
-
-	public double getTongTien() {
+	public BigDecimal getTongTien() {
 		return tongTien;
 	}
 
-	public void setTongTien(double tongTien) {
-		this.tongTien = tongTien;
+	// Controller tính tổng từ các dòng hàng rồi gán kết quả.
+	public void setTongTien(BigDecimal tongTien) {
+		this.tongTien = Objects.requireNonNull(tongTien, "Thiếu tổng tiền.");
 	}
 
-	public double getTienKhachTra() {
+	public BigDecimal getTienKhachTra() {
 		return tienKhachTra;
 	}
 
-	public void setTienKhachTra(double tienKhachTra) {
-		this.tienKhachTra = tienKhachTra;
-	}
-
-	public double getTienDatCoc() {
+	public BigDecimal getTienDatCoc() {
 		return tienDatCoc;
 	}
 
-	public void setTienDatCoc(double tienDatCoc) {
-		this.tienDatCoc = tienDatCoc;
+	public NhanVien getNhanVienLap() {
+		return nhanVienLap;
 	}
 
-	public String getMaNV() {
-		return maNV;
+	public KhachHang getKhachHang() {
+		return khachHang;
 	}
 
-	public void setMaNV(String maNV) {
-		this.maNV = maNV;
-	}
-
-	public String getMaKH() {
-		return maKH;
-	}
-
-	public void setMaKH(String maKH) {
-		this.maKH = maKH;
-	}
-
-	public String getMaUD() {
-		return maUD;
-	}
-
-	public void setMaUD(String maUD) {
-		this.maUD = maUD;
+	public UuDai getUuDai() {
+		return uuDai;
 	}
 
 	public List<ChiTietHoaDon> getDsChiTiet() {
-		return dsChiTiet;
+		return Collections.unmodifiableList(dsChiTiet);
 	}
 
-	public void setDsChiTiet(List<ChiTietHoaDon> dsChiTiet) {
-		this.dsChiTiet = dsChiTiet;
+	public void themChiTiet(ChiTietHoaDon chiTiet) {
+		Objects.requireNonNull(chiTiet, "Chi tiết hóa đơn không được để trống.");
+		chiTiet.ganVaoHoaDon(this);
+		dsChiTiet.add(chiTiet);
 	}
 
-	public double tinhTongTien() {
-		double tong = 0;
-		for (ChiTietHoaDon ct : dsChiTiet) {
-			tong += ct.getThanhToan();
-		}
-		return tong;
+	// Controller gọi sau khi đã xác nhận thanh toán hợp lệ.
+	public void ghiNhanThanhToan(String phuongThucTT, BigDecimal tienKhachTra) {
+		this.phuongThucTT = Objects.requireNonNull(phuongThucTT, "Thiếu phương thức thanh toán.");
+		this.tienKhachTra = Objects.requireNonNull(tienKhachTra, "Thiếu số tiền khách trả.");
+		this.trangThai = "Đã thanh toán";
 	}
 
-	/** Trả về thông báo lỗi nếu hóa đơn hoặc các dòng hàng chưa hợp lệ. */
-	public String kiemTraHopLe() {
-		if (maHD == null || maHD.isBlank()) return "Mã hóa đơn không được để trống.";
-		if (!laSoKhongAm(tongTien) || !laSoKhongAm(tienKhachTra)
-				|| !laSoKhongAm(tienDatCoc)) {
-			return "Tổng tiền, tiền khách trả và tiền đặt cọc phải là số không âm hợp lệ.";
-		}
-		if (dsChiTiet == null || dsChiTiet.isEmpty()) return "Hóa đơn phải có ít nhất một sản phẩm.";
-
-		Set<String> maSanPham = new HashSet<>();
-		for (ChiTietHoaDon chiTiet : dsChiTiet) {
-			if (chiTiet == null) return "Chi tiết hóa đơn không được để trống.";
-			if (chiTiet.getMaHD() == null || chiTiet.getMaHD().isBlank()) {
-				chiTiet.setMaHD(maHD);
-			}
-			if (!maHD.equals(chiTiet.getMaHD())) return "Mã hóa đơn trong chi tiết không khớp.";
-			String loi = chiTiet.kiemTraHopLe();
-			if (loi != null) return loi;
-			if (!maSanPham.add(chiTiet.getMaSP())) return "Sản phẩm bị trùng trong chi tiết hóa đơn.";
-		}
-		return null;
-	}
-
-	private boolean laSoKhongAm(double giaTri) {
-		return Double.isFinite(giaTri) && giaTri >= 0;
+	@Override
+	public String toString() {
+		return maHD == null ? "" : maHD;
 	}
 }
