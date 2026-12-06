@@ -43,40 +43,18 @@ public class DoiTraController {
 		this.clock = Objects.requireNonNull(clock);
 	}
 
-	public BigDecimal tinhTongTienHangTra(PhieuDoiTra phieu) {
-		return tinhTong(phieu, HINHTHUCDOITRA.TRA_HANG);
-	}
+	public BigDecimal tinhTongTienHangTra(PhieuDoiTra phieu) { return phieu.tinhTongTienHangTra(); }
 
-	public BigDecimal tinhTongTienHangNhan(PhieuDoiTra phieu) {
-		return tinhTong(phieu, HINHTHUCDOITRA.DOI_HANG);
-	}
+	public BigDecimal tinhTongTienHangNhan(PhieuDoiTra phieu) { return phieu.tinhTongTienHangNhan(); }
 
-	public BigDecimal tinhTienChenhLech(PhieuDoiTra phieu) {
-		return tinhTongTienHangNhan(phieu).subtract(tinhTongTienHangTra(phieu)).add(phieu.getPhiDoiTra());
-	}
+	public BigDecimal tinhTienChenhLech(PhieuDoiTra phieu) { return phieu.tinhTienChenhLech(); }
 
-	private BigDecimal tinhTong(PhieuDoiTra phieu, HINHTHUCDOITRA loai) {
-		BigDecimal tong = BigDecimal.ZERO;
-		if (phieu == null)
-			return tong;
-		for (ChiTietDoiTra chiTiet : phieu.getDanhSachChiTiet()) {
-			if (chiTiet.getHinhThuc() == loai) {
-				tong = tong.add(chiTiet.getThanhTien());
-			}
-		}
-		return tong;
-	}
+	
 
 	private void capNhatTongTien(PhieuDoiTra phieu) {
-		BigDecimal tienTra = tinhTongTienHangTra(phieu);
-		BigDecimal tienNhan = tinhTongTienHangNhan(phieu);
-		BigDecimal chenhLech = tienNhan.subtract(tienTra).add(phieu.getPhiDoiTra());
-		phieu.setTongTienHangTra(tienTra);
-		phieu.setTongTienHangNhan(tienNhan);
-		phieu.setTienChenhLech(chenhLech);
-		phieu.setTongTienHoan(chenhLech.negate().max(BigDecimal.ZERO));
-		phieu.setTienKhachTraThem(chenhLech.max(BigDecimal.ZERO));
-	}
+        phieu.setPhiDoiTra(); phieu.setTongTienHangTra(); phieu.setTongTienHangNhan();
+        phieu.setTienChenhLech(); phieu.setTongTienHoan(); phieu.setTienKhachTraThem();
+    }
 
 	public String layLoaiDoiTra(PhieuDoiTra phieu) {
 		for (ChiTietDoiTra chiTiet : phieu.getDanhSachChiTiet()) {
@@ -303,42 +281,30 @@ public class DoiTraController {
 		phieu.setLyDo(lyDo);
 		phieu.setLoiKyThuat(loiKyThuat);
 
-		Map<String, BigDecimal> giaTriTra = new HashMap<>();
-		for (Map.Entry<String, Integer> e : soLuongTra.entrySet()) {
-			ChiTietHoaDon ct = chiTietGoc.get(e.getKey());
-			giaTriTra.put(e.getKey(),
-					Util.DoiTraTinhTien.tienTraLanNay(tinhTienThucTraCuaDong(ct), ct.getSoLuong(),
-							daTra.getOrDefault(e.getKey(), 0), tienDaTra.getOrDefault(e.getKey(), BigDecimal.ZERO),
-							e.getValue()));
-		}
 
 		for (ChiTietDoiTra dong : cacDongChon) {
 			String maSP = dong.getSanPham().getMaSP();
 			SanPham sanPham = timSanPham(maSP);
 			if (sanPham == null)
 				throw new IllegalArgumentException("Không tìm thấy sản phẩm " + maSP);
-			BigDecimal thanhTien;
-			BigDecimal donGia;
+						BigDecimal donGia;
 			if (dong.getHinhThuc() == HINHTHUCDOITRA.TRA_HANG || loiKyThuat) {
-				thanhTien = giaTriTra.get(maSP);
-				donGia = thanhTien.divide(BigDecimal.valueOf(dong.getSoLuong()), 2, RoundingMode.HALF_UP);
+				donGia = chiTietGoc.get(maSP).tinhDonGiaThucTra();
 			} else {
-				donGia = phieuDAO.layGiaThanhToanSanPham(maSP);
-				thanhTien = donGia.multiply(BigDecimal.valueOf(dong.getSoLuong()));
+				donGia = sanPham.tinhGiaBan();
 			}
 			if (dong.getHinhThuc() == HINHTHUCDOITRA.DOI_HANG
 					&& (!sanPham.isTrangThaiSanPham() || sanPham.getSoLuongTon() < dong.getSoLuong()))
 				throw new IllegalArgumentException("Không đủ hàng đang bán để đổi " + maSP);
 			ChiTietDoiTra ct = new ChiTietDoiTra(dong.getSoLuong(), donGia, sanPham, dong.getHinhThuc());
-			ct.setThanhTien(thanhTien);
+			if (dong.getHinhThuc() == HINHTHUCDOITRA.TRA_HANG || loiKyThuat)
+                ct.setCanCuTraHang(chiTietGoc.get(maSP), daTra.getOrDefault(maSP, 0),
+                        tienDaTra.getOrDefault(maSP, BigDecimal.ZERO));
+            ct.setThanhTien();
 			phieu.themChiTiet(ct);
 		}
 
-		BigDecimal tienTra = tinhTongTienHangTra(phieu);
-		BigDecimal tienNhan = tinhTongTienHangNhan(phieu);
-		BigDecimal phi = loiKyThuat ? BigDecimal.ZERO
-				: tienTra.multiply(new BigDecimal("0.10")).setScale(2, RoundingMode.HALF_UP);
-		phieu.setPhiDoiTra(phi);
+		phieu.setPhiDoiTra();
 		capNhatTongTien(phieu);
 
 		return phieu;
@@ -428,17 +394,9 @@ public class DoiTraController {
 
 	// Chỉ bổ sung cho bản ghi cũ chưa lưu thành tiền; tiền đã chốt được giữ nguyên.
 	private PhieuDoiTra boSungThanhTienLichSu(PhieuDoiTra phieu) {
-		if (phieu == null)
-			return null;
-		for (ChiTietDoiTra chiTiet : phieu.getDanhSachChiTiet()) {
-			if (chiTiet.getThanhTien() == null) {
-				chiTiet.setThanhTien(chiTiet.getDonGia().multiply(BigDecimal.valueOf(chiTiet.getSoLuong())).setScale(2,
-						RoundingMode.HALF_UP));
-			}
-		}
-		capNhatTongTien(phieu);
-		return phieu;
-	}
+        if (phieu != null) capNhatTongTien(phieu);
+        return phieu;
+    }
 
 	private void kiemTraThoiHan(HoaDon hoaDon, boolean loiKyThuat) {
 
@@ -509,23 +467,10 @@ public class DoiTraController {
 		return ketQua;
 	}
 
-	private BigDecimal tinhTienThucTraCuaDong(ChiTietHoaDon ct) {
-
-		BigDecimal thanhTien = ct.getThanhTien();
-		BigDecimal thue = ct.getTienThue();
-		BigDecimal chietKhau = ct.getTienChietKhau();
-
-		BigDecimal thucTra = HoaDonController.tinhTienDongDaLuu(ct);
-
-		if (thucTra.signum() < 0) {
-			throw new IllegalArgumentException("Chi tiết hóa đơn có tiền thực trả âm.");
-		}
-
-		return thucTra;
-	}
+	private BigDecimal tinhTienThucTraCuaDong(ChiTietHoaDon ct) { return ct.tinhTienThucTra(); }
 
 	private BigDecimal tinhDonGiaThucTra(ChiTietHoaDon ct) {
-		return tinhTienThucTraCuaDong(ct).divide(BigDecimal.valueOf(ct.getSoLuong()), 2, RoundingMode.HALF_UP);
+		return ct.tinhDonGiaThucTra();
 	}
 
 	private BigDecimal tien(double value) {
@@ -587,7 +532,7 @@ public class DoiTraController {
 		return kq;
 	}
 
-	public List<HoaDon> timHoaDonTheoTuKhoa(String tuKhoa) throws SQLException {
+	public List<DTO.HoaDonTraCuu> timHoaDonTheoTuKhoa(String tuKhoa) throws SQLException {
 		if (tuKhoa == null || tuKhoa.trim().isEmpty())
 			throw new IllegalArgumentException("Nhập mã hóa đơn hoặc SĐT của khách.");
 		String q = tuKhoa.trim();
@@ -611,14 +556,8 @@ public class DoiTraController {
 	}
 
 	public BigDecimal giaThucTraMoiChiec(ChiTietHoaDon ct) {
-		return HoaDonController.tinhTienDongDaLuu(ct).divide(BigDecimal.valueOf(ct.getSoLuong()), 2,
-				RoundingMode.HALF_UP);
+		return ct.tinhDonGiaThucTra();
 	}
 
-	public BigDecimal giaBanGomVat(SanPham sp) {
-		if (sp.getGiaBan() == null || sp.getPhanTramThue() == null) {
-			throw new IllegalArgumentException("Thiếu giá hoặc thuế sản phẩm.");
-		}
-		return sp.getGiaBan(); // Giá thay thế đã gồm VAT, không cộng thuế lần nữa.
-	}
+	public BigDecimal giaBanGomVat(SanPham sp) { return sp.tinhGiaBan(); }
 }
