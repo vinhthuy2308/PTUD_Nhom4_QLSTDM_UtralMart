@@ -12,16 +12,17 @@ public class KhachHang {
 	}
 
 	public KhachHang(String maKH, String hoTen, String soDienThoai, String diaChi) {
-		this(maKH, hoTen, soDienThoai, diaChi, 0, HANGTHE.DONG);
+		this(maKH, hoTen, soDienThoai, diaChi, 0);
 	}
 
-	public KhachHang(String maKH, String hoTen, String soDienThoai, String diaChi, int diemTichLuy, HANGTHE hangThe) {
+	public KhachHang(String maKH, String hoTen, String soDienThoai, String diaChi, int diemTichLuy) {
 		this.maKH = maKH;
 		this.hoTen = hoTen;
 		this.soDienThoai = soDienThoai;
 		this.diaChi = diaChi;
-		this.diemTichLuy = diemTichLuy;
-		this.hangThe = hangThe;
+		if (diemTichLuy < 0) throw new IllegalArgumentException("Điểm không được âm.");
+        this.diemTichLuy = diemTichLuy;
+		setHangThe();
 	}
 
 	public String getMaKH() {
@@ -61,16 +62,24 @@ public class KhachHang {
 	}
 
 	public void setDiemTichLuy(int diemTichLuy) {
-		this.diemTichLuy = diemTichLuy;
-	}
+        if (diemTichLuy < 0) throw new IllegalArgumentException("Điểm không được âm.");
+        this.diemTichLuy = diemTichLuy;
+        setHangThe();
+    }
 
 	public HANGTHE getHangThe() {
+		setHangThe();
 		return hangThe;
 	}
 
-	public void setHangThe(HANGTHE hangThe) {
-		this.hangThe = hangThe;
-	}
+	public HANGTHE tinhHangThe() {
+        if (diemTichLuy >= 1000) return HANGTHE.KIMCUONG;
+        if (diemTichLuy >= 500) return HANGTHE.VANG;
+        if (diemTichLuy >= 200) return HANGTHE.BAC;
+        return HANGTHE.DONG;
+    }
+
+    public void setHangThe() { hangThe = tinhHangThe(); }
 
 	@Override
 	public String toString() {

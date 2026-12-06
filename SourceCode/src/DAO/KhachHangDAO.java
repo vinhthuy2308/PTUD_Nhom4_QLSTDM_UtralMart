@@ -138,9 +138,7 @@ public class KhachHangDAO {
 	                rs.getString("hoTen"),
 	                rs.getString("soDienThoai"),
 	                rs.getString("diaChi"),
-	                rs.getInt("diemTichLuy"),
-	                hangThe == null || hangThe.isBlank() ? HANGTHE.DONG
-	                        : HANGTHE.valueOf(hangThe.trim().toUpperCase(Locale.ROOT))
+	                rs.getInt("diemTichLuy")
 	        );
 	    }
 	 //Lấy toàn bộ khách hàng	

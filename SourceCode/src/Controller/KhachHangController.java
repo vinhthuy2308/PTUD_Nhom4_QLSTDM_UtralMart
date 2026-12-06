@@ -123,18 +123,10 @@ public class KhachHangController {
 		}
 
 		khachHang.setDiemTichLuy((int) diemMoi);
-		khachHang.setHangThe(xacDinhHangThe((int) diemMoi));
+		khachHang.setHangThe();
 	}
 
-	private static HANGTHE xacDinhHangThe(int diem) {
-		if (diem >= 1000)
-			return HANGTHE.KIMCUONG;
-		if (diem >= 500)
-			return HANGTHE.VANG;
-		if (diem >= 200)
-			return HANGTHE.BAC;
-		return HANGTHE.DONG;
-	}
+	
 
 	private String kiemTraHoTen(String hoTen) {
 		String ten = kiemTraBatBuoc(hoTen, "Họ tên").replaceAll("\\s+", " ");
