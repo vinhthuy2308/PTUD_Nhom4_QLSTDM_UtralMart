@@ -3,7 +3,6 @@ package DAO;
 import Entity.NhanVien;
 import Entity.TaiKhoan;
 import Entity.VaiTro;
-import Util.ConnectDB;
 import ConnectDB.Connect;
 import Util.PasswordUtil;
 import java.sql.Connection;
@@ -17,7 +16,7 @@ public class TaiKhoanDAO {
 		// Read optional hash/status columns only when they exist in the connected
 		// database.
 		String sql = "SELECT * FROM dbo.TaiKhoan WHERE tenDangNhap=?";
-		try (Connection con = ConnectDB.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setString(1, tenDangNhap);
 			try (ResultSet rs = ps.executeQuery()) {
 				String connectionInfo = "Java đang đọc " + con.getCatalog() + " qua " + con.getMetaData().getURL();
@@ -131,7 +130,7 @@ public class TaiKhoanDAO {
 	}
 
 	public boolean kiemTraTrungTenDangNhap(String username) throws SQLException {
-		try (Connection con = ConnectDB.getConnection();
+		try (Connection con = Connect.moKetNoiMoi();
 				PreparedStatement ps = con.prepareStatement("SELECT COUNT(*) FROM TaiKhoan WHERE tenDangNhap=?")) {
 			ps.setString(1, username);
 			try (ResultSet rs = ps.executeQuery()) {
@@ -142,7 +141,7 @@ public class TaiKhoanDAO {
 
 	public boolean them(TaiKhoan tk) throws SQLException {
 		String sql = "INSERT INTO TaiKhoan(tenDangNhap,matKhau,matKhauHash,maNV,vaiTro,trangThai) VALUES(?,?,?,?,?,?)";
-		try (Connection con = ConnectDB.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setString(1, tk.getTenDangNhap());
 			ps.setString(2, tk.getMatKhauHash());
 			ps.setString(3, tk.getMatKhauHash());
@@ -158,7 +157,7 @@ public class TaiKhoanDAO {
 			throw new IllegalArgumentException(
 					"Mật khẩu cần dài hơn 6 ký tự, có ít nhất 1 chữ in hoa, 1 chữ số và 1 ký tự đặc biệt.");
 		String sql = "SELECT matKhau,matKhauHash FROM TaiKhoan WHERE tenDangNhap=?";
-		try (Connection con = ConnectDB.getConnection()) {
+		try (Connection con = Connect.moKetNoiMoi()) {
 			String oldHash;
 			String oldPlain;
 			try (PreparedStatement ps = con.prepareStatement(sql)) {
