@@ -226,7 +226,11 @@ public final class InHoaDonUI extends JDialog {
 			y = baCot(g, tien(ct.getDonGia()), String.valueOf(ct.getSoLuong()),
 					tien(ct.getThanhTien()), y, CHU);
 			y = mucTien(g, "  VAT " + ct.getPhanTramThue().stripTrailingZeros().toPlainString() + "%", ct.getTienThue(), y, CHU);
-			for (String serial : ct.getDsSerial()) {
+			if (ct.getUuDaiSanPham() != null) {
+                y = dong(g, "Ưu đãi SP: " + ct.getUuDaiSanPham().getTenUD(), y, CHU, false);
+                y = mucTien(g, "  Giảm sản phẩm", ct.tinhGiamSanPham().negate(), y, CHU);
+            }
+            for (String serial : ct.getDsSerial()) {
 				y = dong(g, "Serial/IMEI: " + serial, y, CHU, false);
 			}
 			y += 3;
@@ -242,7 +246,9 @@ public final class InHoaDonUI extends JDialog {
 			String ten = hoaDon.getUuDai().getTenUD();
 			y = dong(g, "Ưu đãi: " + hoaDon.getUuDai().getMaUD() + (ten == null ? "" : " - " + ten), y, CHU, false);
 		}
-		y = mucTien(g, "Giảm giá", ket.chietKhau().negate(), y, CHU);
+		y = mucTien(g, "Giảm sản phẩm", hoaDon.tinhGiamSanPham().negate(), y, CHU);
+        y = mucTien(g, "Giảm toàn hóa đơn", hoaDon.tinhGiamHoaDon().negate(), y, CHU);
+        y = mucTien(g, "Tổng giảm giá", ket.chietKhau().negate(), y, CHU);
 		y = mucTien(g, "TỔNG THANH TOÁN", hoaDon.getTongTien(), y + 3, DAM);
 		y = dong(g, "Bằng chữ: " + Util.TienBangChu.doc(hoaDon.getTongTien()), y + 3, CHU, false);
 		boolean daThanhToan = Util.TrangThaiHoaDon.daThanhToan(hoaDon.getTrangThai());
