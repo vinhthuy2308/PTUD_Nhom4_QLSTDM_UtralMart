@@ -1,93 +1,98 @@
 package Entity;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.Objects;
 
 public class ChiTietHoaDon {
-	private HoaDon hoaDon;
-	private List<String> dsSerial = List.of();
-	private SanPham sanPham;
-	private int soLuong;
+    private UuDai uuDaiSanPham;
+    private HoaDon hoaDon;
+    private List<String> dsSerial = List.of();
+    private SanPham sanPham;
+    private int soLuong;
+    private BigDecimal donGia = BigDecimal.ZERO;
+    private BigDecimal phanTramThue = BigDecimal.ZERO;
+    // Thuộc tính dẫn xuất: không nhận trong constructor/setter có tham số.
+    private BigDecimal thanhTien = BigDecimal.ZERO;
+    private BigDecimal tienThue = BigDecimal.ZERO;
+    private BigDecimal tienChietKhau = BigDecimal.ZERO;
 
-	private BigDecimal donGia = BigDecimal.ZERO;
-	private BigDecimal phanTramThue = BigDecimal.ZERO;
-	private BigDecimal thanhTien = BigDecimal.ZERO;
-	private BigDecimal tienThue = BigDecimal.ZERO;
-	private BigDecimal tienChietKhau = BigDecimal.ZERO;
+    public ChiTietHoaDon() { }
 
-	public ChiTietHoaDon() {
-	}
+    public ChiTietHoaDon(HoaDon hoaDon, SanPham sanPham, int soLuong,
+            BigDecimal donGia, BigDecimal phanTramThue) {
+        this.hoaDon = hoaDon;
+        this.sanPham = Objects.requireNonNull(sanPham, "Thiếu sản phẩm.");
+        if (soLuong <= 0 || donGia == null || donGia.signum() < 0 || phanTramThue == null
+                || phanTramThue.signum() < 0 || phanTramThue.compareTo(BigDecimal.valueOf(100)) > 0)
+            throw new IllegalArgumentException("Số lượng, đơn giá hoặc thuế suất không hợp lệ.");
+        this.soLuong = soLuong;
+        this.donGia = donGia;
+        this.phanTramThue = phanTramThue;
+    }
 
-	public ChiTietHoaDon(HoaDon hoaDon, SanPham sanPham, int soLuong, BigDecimal donGia, BigDecimal phanTramThue,
-			BigDecimal thanhTien, BigDecimal tienThue, BigDecimal tienChietKhau) {
-		this.hoaDon = hoaDon;
-		this.sanPham = Objects.requireNonNull(sanPham, "Thiếu sản phẩm.");
-		this.soLuong = soLuong;
-		this.donGia = Objects.requireNonNull(donGia, "Thiếu đơn giá.");
-		this.phanTramThue = Objects.requireNonNull(phanTramThue, "Thiếu phần trăm thuế.");
-		ghiNhanSoTien(thanhTien, tienThue, tienChietKhau);
-	}
+    public ChiTietHoaDon(HoaDon hd, SanPham sp, int sl, BigDecimal gia, BigDecimal thue, UuDai uuDaiSanPham) {
+        this(hd, sp, sl, gia, thue);
+        this.uuDaiSanPham = uuDaiSanPham == null ? null : new UuDai(uuDaiSanPham);
+    }
 
-	public List<String> getDsSerial() {
-		return dsSerial;
-	}
+    public BigDecimal tinhThanhTien() {
+        return donGia.multiply(BigDecimal.valueOf(soLuong)).setScale(soLe(), RoundingMode.HALF_UP);
+    }
 
-	public void ganSerial(List<String> serial) {
-		dsSerial = List.copyOf(serial);
-	}
+    public BigDecimal tinhTienThue() {
+        if (hoaDon == null || hoaDon.isGiaDaGomVat())
+            return tinhThanhTien().multiply(phanTramThue)
+                    .divide(BigDecimal.valueOf(100).add(phanTramThue), 0, RoundingMode.HALF_UP);
+        BigDecimal coSo = hoaDon.isThueSauChietKhau()
+                ? tinhThanhTien().subtract(tinhTienChietKhau()) : tinhThanhTien();
+        return coSo.multiply(phanTramThue).movePointLeft(2).setScale(2, RoundingMode.HALF_UP);
+    }
 
-	public HoaDon getHoaDon() {
-		return hoaDon;
-	}
+    public UuDai getUuDaiSanPham() { return uuDaiSanPham; }
+    public void chonUuDaiSanPham(UuDai u) {
+        if (hoaDon != null && hoaDon.getMaHD() != null)
+            throw new IllegalStateException("Không đổi ưu đãi của hóa đơn đã lưu.");
+        uuDaiSanPham = u == null ? null : new UuDai(u);
+    }
+    public BigDecimal tinhGiamSanPham() {
+        return uuDaiSanPham == null ? BigDecimal.ZERO
+                : uuDaiSanPham.tinhTienGiamSanPham(tinhThanhTien(), soLuong);
+    }
+    public BigDecimal tinhSauGiamSanPham() { return tinhThanhTien().subtract(tinhGiamSanPham()); }
 
-	public SanPham getSanPham() {
-		return sanPham;
-	}
+    public BigDecimal tinhTienChietKhau() {
+        return tinhGiamSanPham().add(hoaDon == null ? BigDecimal.ZERO : hoaDon.tinhChietKhauCuaDong(this));
+    }
 
-	public int getSoLuong() {
-		return soLuong;
-	}
+    public void setThanhTien() { thanhTien = tinhThanhTien(); }
+    public void setTienThue() { tienThue = tinhTienThue(); }
+    public void setTienChietKhau() { tienChietKhau = tinhTienChietKhau(); }
+    public BigDecimal getThanhTien() { setThanhTien(); return thanhTien; }
+    public BigDecimal getTienThue() { setTienThue(); return tienThue; }
+    public BigDecimal getTienChietKhau() { setTienChietKhau(); return tienChietKhau; }
 
-	public BigDecimal getDonGia() {
-		return donGia;
-	}
+    public BigDecimal tinhTienGomVat() {
+        return hoaDon == null || hoaDon.isGiaDaGomVat() ? tinhThanhTien()
+                : tinhThanhTien().add(tinhTienThue());
+    }
 
-	public BigDecimal getPhanTramThue() {
-		return phanTramThue;
-	}
-
-	public BigDecimal getThanhTien() {
-		return thanhTien;
-	}
-
-	public BigDecimal getTienThue() {
-		return tienThue;
-	}
-
-	public BigDecimal getTienChietKhau() {
-		return tienChietKhau;
-	}
-
-	// HoaDon gọi khi thêm dòng hàng vào danh sách chi tiết.
-	void ganVaoHoaDon(HoaDon hoaDon) {
-		Objects.requireNonNull(hoaDon, "Thiếu hóa đơn.");
-
-		if (this.hoaDon != null && this.hoaDon != hoaDon) {
-			throw new IllegalStateException("Chi tiết đã thuộc một hóa đơn khác.");
-		}
-
-		this.hoaDon = hoaDon;
-	}
-
-	// Nhận kết quả đã tính từ Controller hoặc đã đọc từ SQL.
-	public void ghiNhanSoTien(BigDecimal thanhTien, BigDecimal tienThue, BigDecimal tienChietKhau) {
-		Objects.requireNonNull(thanhTien, "Thiếu thành tiền.");
-		Objects.requireNonNull(tienThue, "Thiếu tiền thuế.");
-		Objects.requireNonNull(tienChietKhau, "Thiếu tiền chiết khấu.");
-
-		this.thanhTien = thanhTien;
-		this.tienThue = tienThue;
-		this.tienChietKhau = tienChietKhau;
-	}
+    public BigDecimal tinhTienThucTra() { return tinhTienGomVat().subtract(tinhTienChietKhau()); }
+    public BigDecimal tinhDonGiaThucTra() {
+        return tinhTienThucTra().divide(BigDecimal.valueOf(soLuong), 2, RoundingMode.HALF_UP);
+    }
+    private int soLe() { return hoaDon == null || hoaDon.isGiaDaGomVat() ? 0 : 2; }
+    public HoaDon getHoaDon() { return hoaDon; }
+    public SanPham getSanPham() { return sanPham; }
+    public int getSoLuong() { return soLuong; }
+    public BigDecimal getDonGia() { return donGia; }
+    public BigDecimal getPhanTramThue() { return phanTramThue; }
+    public List<String> getDsSerial() { return dsSerial; }
+    public void ganSerial(List<String> serial) { dsSerial = List.copyOf(serial); }
+    void ganVaoHoaDon(HoaDon hd) {
+        Objects.requireNonNull(hd, "Thiếu hóa đơn.");
+        if (hoaDon != null && hoaDon != hd) throw new IllegalStateException("Chi tiết đã thuộc hóa đơn khác.");
+        hoaDon = hd;
+    }
 }
