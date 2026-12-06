@@ -29,8 +29,8 @@ public class HoaDonDAO {
 	private static final String SQL_THEM_HOA_DON = """
 			INSERT INTO dbo.HoaDon
 			    (maHD, ngayLap, phuongThucTT, trangThai, tongTien,
-			     tienKhachTra, tienDatCoc, maNV, maKH, maUD, giaDaGomVat)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			     tienKhachTra, tienDatCoc, maNV, maKH, maUD, giaDaGomVat, loaiUuDaiLucLap, giaTriUuDaiLucLap, thueSauChietKhau, giamToiDaUuDaiLucLap, tenUuDaiLucLap)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			""";
 
 	private static final String SQL_TRU_TON = """
@@ -45,58 +45,60 @@ public class HoaDonDAO {
 	private final KhachHangDAO khachHangDAO = new KhachHangDAO();
 
 	public HoaDon timTheoMa(String maHD) throws SQLException {
-		String sql = """
-				SELECT h.maHD, h.ngayLap, h.phuongThucTT, h.trangThai, h.giaDaGomVat,
-				       h.tongTien, h.tienKhachTra, h.tienDatCoc,
-				       n.maNV, n.hoTen AS tenNhanVien,
-				       k.maKH, k.hoTen AS tenKhachHang, k.soDienThoai,
-				       h.maUD AS maUuDai, u.tenUD AS tenUuDai
-				FROM dbo.HoaDon h
-				LEFT JOIN dbo.NhanVien n ON n.maNV = h.maNV
-				LEFT JOIN dbo.KhachHang k ON k.maKH = h.maKH
-				LEFT JOIN dbo.UuDai u ON u.maUD = h.maUD
-				WHERE h.maHD = ?
-				""";
-		try (Connection con = Connect.moKetNoiMoi()) {
-			HoaDon hoaDon;
-			try (PreparedStatement ps = con.prepareStatement(sql)) {
-				ps.setString(1, maHD);
-				try (ResultSet rs = ps.executeQuery()) {
-					if (!rs.next())
-						return null;
-					Timestamp ngayLap = rs.getTimestamp("ngayLap");
-					String maNV = rs.getString("maNV");
-					NhanVien nhanVien = null;
-					if (maNV != null) {
-						nhanVien = new NhanVien();
-						nhanVien.setMaNV(maNV);
-						String tenNhanVien = rs.getString("tenNhanVien");
-						nhanVien.setHoTen(tenNhanVien == null || tenNhanVien.isBlank() ? maNV : tenNhanVien);
-					}
-					KhachHang khachHang = null;
-					if (rs.getString("maKH") != null) {
-						khachHang = new KhachHang();
-						khachHang.setMaKH(rs.getString("maKH"));
-						khachHang.setHoTen(rs.getString("tenKhachHang"));
-						khachHang.setSoDienThoai(rs.getString("soDienThoai"));
-					}
-					// Thông tin ưu đãi phục vụ in lại; không tính lại hóa đơn lịch sử.
-					Entity.UuDai uuDai = null;
-					if (rs.getString("maUuDai") != null) {
-						uuDai = new Entity.UuDai();
-						uuDai.setMaUD(rs.getString("maUuDai"));
-						uuDai.setTenUD(rs.getString("tenUuDai"));
-					}
-					hoaDon = new HoaDon(rs.getString("maHD"), ngayLap == null ? null : ngayLap.toLocalDateTime(),
-							rs.getString("phuongThucTT"), rs.getString("trangThai"), soTien(rs, "tongTien"),
-							soTien(rs, "tienKhachTra"), soTien(rs, "tienDatCoc"), nhanVien, khachHang, uuDai, null);
-					hoaDon.setGiaDaGomVat(rs.getBoolean("giaDaGomVat"));
-				}
-			}
-			chiTietHoaDonDAO.docChiTiet(con, hoaDon);
-			return hoaDon;
-		}
-	}
+        try (Connection con = Connect.moKetNoiMoi()) { return timTheoMa(con, maHD); }
+    }
+
+    /** Cùng connection của luồng đổi trả, không mở giao dịch đọc lồng nhau. */
+    public HoaDon timTheoMa(Connection con, String maHD) throws SQLException {
+        String sql = """
+                SELECT h.*, n.hoTen AS tenNhanVien, k.hoTen AS tenKhachHang, k.soDienThoai,
+                       u.tenUD AS tenUuDai
+                FROM dbo.HoaDon h
+                LEFT JOIN dbo.NhanVien n ON n.maNV=h.maNV
+                LEFT JOIN dbo.KhachHang k ON k.maKH=h.maKH
+                LEFT JOIN dbo.UuDai u ON u.maUD=h.maUD
+                WHERE h.maHD=?
+                """;
+        HoaDon hd;
+        BigDecimal tongDaLuu;
+        try (PreparedStatement ps=con.prepareStatement(sql)) {
+            ps.setString(1,maHD);
+            try (ResultSet rs=ps.executeQuery()) {
+                if (!rs.next()) return null;
+                NhanVien nv=null;
+                if(rs.getString("maNV")!=null) {
+                    nv=new NhanVien();nv.setMaNV(rs.getString("maNV"));
+                    nv.setHoTen(rs.getString("tenNhanVien"));
+                }
+                KhachHang kh=null;
+                if(rs.getString("maKH")!=null) {
+                    kh=new KhachHang();kh.setMaKH(rs.getString("maKH"));
+                    kh.setHoTen(rs.getString("tenKhachHang"));kh.setSoDienThoai(rs.getString("soDienThoai"));
+                }
+                Entity.UuDai ud=null;
+                if(rs.getString("maUD")!=null) {
+                    // Loại và giá trị là đầu vào chụp lúc lập, không lấy mức hiện tại của ưu đãi.
+                    if(rs.getString("loaiUuDaiLucLap")==null || rs.getBigDecimal("giaTriUuDaiLucLap")==null)
+                        throw new SQLException("Hóa đơn thiếu đầu vào ưu đãi lịch sử. Chạy SQL đi kèm bộ sửa.");
+                    ud=new Entity.UuDai();ud.setMaUD(rs.getString("maUD"));ud.setTenUD(rs.getString("tenUuDaiLucLap") == null ? rs.getString("tenUuDai") : rs.getString("tenUuDaiLucLap"));
+                    ud.setLoaiUuDai(Entity.LoaiUuDai.valueOf(rs.getString("loaiUuDaiLucLap")));
+                    ud.setGiaTri(rs.getBigDecimal("giaTriUuDaiLucLap"));
+                    ud.cauHinh(Entity.PhamViUuDai.HOA_DON, soTien(rs,"giamToiDaUuDaiLucLap"), 1, 0,
+                            false, false, List.of(), List.of(), java.util.Set.of());
+                }
+                Timestamp ngay=rs.getTimestamp("ngayLap");
+                hd=new HoaDon(rs.getString("maHD"),ngay==null?null:ngay.toLocalDateTime(),
+                        rs.getString("phuongThucTT"),rs.getString("trangThai"),
+                        soTien(rs,"tienKhachTra"),soTien(rs,"tienDatCoc"),nv,kh,ud,null,
+                        rs.getBoolean("giaDaGomVat"),rs.getBoolean("thueSauChietKhau"));
+                tongDaLuu=soTien(rs,"tongTien");
+            }
+        }
+        chiTietHoaDonDAO.docChiTiet(con,hd);
+        if(hd.getTongTien().compareTo(tongDaLuu)!=0)
+            throw new SQLException("Đầu vào lịch sử không tái lập đúng tổng hóa đơn " + maHD + ". Không tự sửa tiền đã lưu.");
+        return hd;
+    }
 
 	private static BigDecimal soTien(ResultSet rs, String cot) throws SQLException {
 		BigDecimal soTien = rs.getBigDecimal(cot);
@@ -105,6 +107,7 @@ public class HoaDonDAO {
 
 	public List<HoaDonHienThi> layDanhSachHoaDon(String tuKhoa, List<String> trangThai, List<String> phuongThuc,
 			LocalDate tuNgay, LocalDate denNgay, String maNhanVien, LocalDateTime hienTai) throws SQLException {
+		xuLyCocHetHan();
 
 		if (hienTai == null) {
 			throw new IllegalArgumentException("Thiếu thời điểm xem hóa đơn.");
@@ -227,8 +230,11 @@ public class HoaDonDAO {
 		return String.join(",", Collections.nCopies(soLuong, "?"));
 	}
 
-	public String luuHoaDonDaThanhToan(HoaDon hoaDon, BigDecimal tongXetDieuKienUuDai,
-			Consumer<KhachHang> capNhatDiem) throws SQLException {
+	@FunctionalInterface
+    public interface KiemTraTruocLuu { void kiemTra(Connection con) throws SQLException; }
+
+    public String luuHoaDonDaThanhToan(HoaDon hoaDon, BigDecimal tongXetDieuKienUuDai,
+			Consumer<KhachHang> capNhatDiem, KiemTraTruocLuu kiemTra) throws SQLException {
 		if (hoaDon == null || hoaDon.getNgayLap() == null || hoaDon.getNhanVienLap() == null
 				|| hoaDon.getNhanVienLap().getMaNV() == null || hoaDon.getDsChiTiet().isEmpty()) {
 			throw new IllegalArgumentException("Thiếu thông tin hóa đơn.");
@@ -238,24 +244,23 @@ public class HoaDonDAO {
 			throw new IllegalArgumentException("Cần xác nhận thanh toán trước khi lưu hóa đơn.");
 		}
 
+		xuLyCocHetHan();
 		String maCu = hoaDon.getMaHD();
 
 		try (Connection con = Connect.moKetNoiMoi()) {
 			con.setAutoCommit(false);
 
 			try {
-				String maHD = capMaHoaDon(con, hoaDon.getNgayLap());
+				kiemTra.kiemTra(con);
+                String maHD = capMaHoaDon(con, hoaDon.getNgayLap());
 				hoaDon.setMaHD(maHD);
 
 				if (capNhatDiem != null) {
 					khachHangDAO.capNhatDiemSauThanhToan(con, hoaDon.getKhachHang().getMaKH(), capNhatDiem);
 				}
 
-				if (hoaDon.getUuDai() != null) {
-					String maKH = hoaDon.getKhachHang() == null ? null : hoaDon.getKhachHang().getMaKH();
-					new UuDaiDAO().ghiNhanMotLuot(con, hoaDon.getUuDai(), tongXetDieuKienUuDai, maKH);
-				}
-				luuDauHoaDon(con, hoaDon);
+                luuDauHoaDon(con, hoaDon);
+                new UuDaiDAO().ghiNhanCacLuot(con, hoaDon);
 
 				try (PreparedStatement psTon = con.prepareStatement(SQL_TRU_TON)) {
 					for (ChiTietHoaDon chiTiet : hoaDon.getDsChiTiet()) {
@@ -309,21 +314,32 @@ public class HoaDonDAO {
 	}
 
 	private void luuDauHoaDon(Connection con, HoaDon hoaDon) throws SQLException {
+		luuDauHoaDon(con, hoaDon, hoaDon.getPhuongThucTT(), hoaDon.getTrangThai(),
+				hoaDon.getTienKhachTra(), hoaDon.getTienDatCoc());
+	}
+
+	private void luuDauHoaDon(Connection con, HoaDon hoaDon, String phuongThuc,
+			String trangThai, BigDecimal tienKhachTra, BigDecimal tienDatCoc) throws SQLException {
 		String maKH = hoaDon.getKhachHang() == null ? null : hoaDon.getKhachHang().getMaKH();
 		String maUD = hoaDon.getUuDai() == null ? null : hoaDon.getUuDai().getMaUD();
 
 		try (PreparedStatement ps = con.prepareStatement(SQL_THEM_HOA_DON)) {
 			ps.setString(1, hoaDon.getMaHD());
 			ps.setTimestamp(2, Timestamp.valueOf(hoaDon.getNgayLap()));
-			ps.setNString(3, hoaDon.getPhuongThucTT());
-			ps.setNString(4, hoaDon.getTrangThai());
+			ps.setNString(3, phuongThuc);
+			ps.setNString(4, trangThai);
 			ps.setBigDecimal(5, hoaDon.getTongTien());
-			ps.setBigDecimal(6, hoaDon.getTienKhachTra());
-			ps.setBigDecimal(7, hoaDon.getTienDatCoc());
+			ps.setBigDecimal(6, tienKhachTra);
+			ps.setBigDecimal(7, tienDatCoc);
 			ps.setString(8, hoaDon.getNhanVienLap().getMaNV());
 			ps.setString(9, maKH);
 			ps.setString(10, maUD);
 			ps.setBoolean(11, hoaDon.isGiaDaGomVat());
+            ps.setString(12, hoaDon.getUuDai()==null?null:hoaDon.getUuDai().getLoaiUuDai().name());
+            ps.setBigDecimal(13, hoaDon.getUuDai()==null?null:hoaDon.getUuDai().getGiaTri());
+            ps.setBoolean(14, hoaDon.isThueSauChietKhau());
+            ps.setBigDecimal(15, hoaDon.getUuDai()==null?BigDecimal.ZERO:hoaDon.getUuDai().getGiamToiDa());
+            ps.setNString(16, hoaDon.getUuDai()==null?null:hoaDon.getUuDai().getTenUD());
 
 			if (ps.executeUpdate() != 1) {
 				throw new SQLException("Không lưu được đầu hóa đơn.");
@@ -345,6 +361,176 @@ public class HoaDonDAO {
 
 		if (ps.executeUpdate() != 1) {
 			throw new SQLException("Sản phẩm " + maSP + " không đủ tồn kho, đã ngừng bán hoặc không tồn tại.");
+		}
+	}
+
+	public record ThongTinCoc(HoaDon hoaDon, LocalDateTime hanGiuHang) { }
+
+	public ThongTinCoc docDatCoc(String maHD) throws SQLException {
+		xuLyCocHetHan();
+		try (Connection con = Connect.moKetNoiMoi();
+			 PreparedStatement ps = con.prepareStatement("SELECT hanGiuHang FROM dbo.HoaDon WHERE maHD=?")) {
+			ps.setString(1, maHD);
+			LocalDateTime han;
+			try (ResultSet rs = ps.executeQuery()) {
+				if (!rs.next() || rs.getTimestamp(1) == null) throw new SQLException("Không tìm thấy đơn đặt cọc.");
+				han = rs.getTimestamp(1).toLocalDateTime();
+			}
+			return new ThongTinCoc(timTheoMa(con, maHD), han);
+		}
+	}
+
+	public ThongTinCoc nhanCoc(HoaDon hd, BigDecimal coc, String phuongThuc, String thamChieu,
+			KiemTraTruocLuu kiemTra) throws SQLException {
+		xuLyCocHetHan();
+		try {
+			return giaoDichCoc(con -> {
+				kiemTra.kiemTra(con);
+				hd.setMaHD(capMaHoaDon(con, hd.getNgayLap()));
+				luuDauHoaDon(con, hd, phuongThuc, "Đã đặt cọc", BigDecimal.ZERO, coc);
+				LocalDateTime han;
+				try (PreparedStatement ps = con.prepareStatement("""
+						UPDATE dbo.HoaDon SET hanGiuHang=DATEADD(day,3,SYSDATETIME())
+						OUTPUT inserted.hanGiuHang WHERE maHD=?
+						""")) {
+					ps.setString(1, hd.getMaHD());
+					try (ResultSet rs = ps.executeQuery()) {
+						if (!rs.next()) throw new SQLException("Không lưu được hạn giữ hàng.");
+						han = rs.getTimestamp(1).toLocalDateTime();
+					}
+				}
+				new UuDaiDAO().ghiNhanCacLuot(con, hd);
+				try (PreparedStatement ps = con.prepareStatement(SQL_TRU_TON)) {
+					for (ChiTietHoaDon ct : hd.getDsChiTiet().stream()
+							.sorted(java.util.Comparator.comparing(d -> d.getSanPham().getMaSP())).toList())
+						truTonKho(ps, ct);
+				}
+				for (ChiTietHoaDon ct : hd.getDsChiTiet()) chiTietHoaDonDAO.them(con, ct);
+				ghiGiaoDichCoc(con, hd.getMaHD(), "NHAN_COC", coc, phuongThuc, thamChieu, hd.getNhanVienLap().getMaNV());
+				return new ThongTinCoc(timTheoMa(con, hd.getMaHD()), han);
+			});
+		} catch (SQLException | RuntimeException ex) {
+			hd.setMaHD(null);
+			throw ex;
+		}
+	}
+
+	public HoaDon thuConLai(String maHD, String maNV, String phuongThuc, BigDecimal soTien,
+			String thamChieu, java.util.Map<String, List<String>> serial,
+			java.util.function.BiConsumer<KhachHang, Integer> capDiem) throws SQLException {
+		xuLyCocHetHan();
+		return giaoDichCoc(con -> {
+			khoaDonCoc(con, maHD, "Đã đặt cọc");
+			HoaDon hd = timTheoMa(con, maHD);
+			BigDecimal conLai = hd.getTongTien().subtract(hd.getTienDatCoc());
+			if (conLai.signum() <= 0 || soTien.compareTo(conLai) < 0)
+				throw new SQLException("Số tiền khách đưa chưa đủ.");
+			if ("Chuyển khoản".equals(phuongThuc) && soTien.compareTo(conLai) != 0)
+				throw new SQLException("Số tiền chuyển khoản phải bằng số tiền còn lại.");
+			for (ChiTietHoaDon ct : hd.getDsChiTiet()) {
+				ct.ganSerial(serial.getOrDefault(ct.getSanPham().getMaSP(), List.of()));
+				chiTietHoaDonDAO.luuSerial(con, ct);
+			}
+			try (PreparedStatement ps = con.prepareStatement("""
+					UPDATE dbo.HoaDon SET trangThai=N'Đã thanh toán', phuongThucTT=?, tienKhachTra=?
+					WHERE maHD=? AND hanGiuHang>SYSDATETIME()
+					""")) {
+				ps.setNString(1, phuongThuc);
+				ps.setBigDecimal(2, soTien);
+				ps.setString(3, maHD);
+				if (ps.executeUpdate() != 1) throw new SQLException("Đã hết hạn giữ hàng.");
+			}
+			int diem = hd.tinhDiemThuong();
+			if (diem > 0 && hd.getKhachHang() != null)
+				khachHangDAO.capNhatDiemSauThanhToan(con, hd.getKhachHang().getMaKH(), kh -> capDiem.accept(kh, diem));
+			ghiGiaoDichCoc(con, maHD, "THU_CON_LAI", conLai, phuongThuc, thamChieu, maNV);
+			return timTheoMa(con, maHD);
+		});
+	}
+
+	public void hoanCoc(String maHD, String maNV, String phuongThuc, String thamChieu) throws SQLException {
+		xuLyCocHetHan();
+		giaoDichCoc(con -> {
+			khoaDonCoc(con, maHD, "Quá hạn – chờ hoàn cọc");
+			HoaDon hd = timTheoMa(con, maHD);
+			ghiGiaoDichCoc(con, maHD, "HOAN_COC", hd.getTienDatCoc(), phuongThuc, thamChieu, maNV);
+			try (PreparedStatement ps = con.prepareStatement(
+					"UPDATE dbo.HoaDon SET trangThai=N'Đã hủy – đã hoàn cọc' WHERE maHD=?")) {
+				ps.setString(1, maHD);
+				ps.executeUpdate();
+			}
+			return null;
+		});
+	}
+
+	private void khoaDonCoc(Connection con, String maHD, String trangThai) throws SQLException {
+		try (PreparedStatement ps = con.prepareStatement("""
+				SELECT 1 FROM dbo.HoaDon WITH (UPDLOCK,HOLDLOCK)
+				WHERE maHD=? AND trangThai=? AND hanGiuHang IS NOT NULL
+				""")) {
+			ps.setString(1, maHD);
+			ps.setNString(2, trangThai);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (!rs.next()) throw new SQLException("Đơn không còn ở trạng thái cần xử lý. Hãy tải lại.");
+			}
+		}
+	}
+
+	private void ghiGiaoDichCoc(Connection con, String maHD, String loai, BigDecimal tien,
+			String phuongThuc, String thamChieu, String maNV) throws SQLException {
+		try (PreparedStatement ps = con.prepareStatement("""
+				INSERT dbo.GiaoDichDatCoc(maHD,loai,soTien,phuongThuc,thamChieu,maNV) VALUES (?,?,?,?,?,?)
+				""")) {
+			ps.setString(1, maHD);
+			ps.setString(2, loai);
+			ps.setBigDecimal(3, tien);
+			ps.setNString(4, phuongThuc);
+			ps.setNString(5, thamChieu);
+			ps.setString(6, maNV);
+			ps.executeUpdate();
+		}
+	}
+
+	public void xuLyCocHetHan() throws SQLException {
+		giaoDichCoc(con -> {
+			try (PreparedStatement ps = con.prepareStatement("""
+					SET NOCOUNT ON;
+					DECLARE @hetHan TABLE (maHD VARCHAR(50) PRIMARY KEY);
+					UPDATE dbo.HoaDon SET trangThai=N'Quá hạn – chờ hoàn cọc'
+					OUTPUT inserted.maHD INTO @hetHan
+					WHERE trangThai=N'Đã đặt cọc' AND hanGiuHang<=SYSDATETIME();
+					UPDATE u SET soLuotDaDung=u.soLuotDaDung-x.soLuot
+					FROM dbo.UuDai u JOIN (
+						SELECT l.maUD, COUNT(*) AS soLuot FROM dbo.HoaDon_UuDai l
+						JOIN @hetHan h ON h.maHD=l.maHD GROUP BY l.maUD
+					) x ON x.maUD=u.maUD;
+					DELETE l FROM dbo.HoaDon_UuDai l JOIN @hetHan h ON h.maHD=l.maHD;
+					UPDATE s SET soLuongTon=s.soLuongTon+x.soLuong
+					FROM dbo.SanPham s JOIN (
+						SELECT d.maSP, SUM(d.soLuong) AS soLuong FROM dbo.ChiTietHoaDon d
+						JOIN @hetHan h ON h.maHD=d.maHD GROUP BY d.maSP
+					) x ON x.maSP=s.maSP;
+					""")) {
+				ps.execute();
+			}
+			return null;
+		});
+	}
+
+	@FunctionalInterface
+	private interface ThaoTacCoc<T> { T chay(Connection con) throws SQLException; }
+
+	private <T> T giaoDichCoc(ThaoTacCoc<T> thaoTac) throws SQLException {
+		try (Connection con = Connect.moKetNoiMoi()) {
+			con.setAutoCommit(false);
+			try {
+				T ketQua = thaoTac.chay(con);
+				con.commit();
+				return ketQua;
+			} catch (SQLException | RuntimeException ex) {
+				try { con.rollback(); } catch (SQLException loi) { ex.addSuppressed(loi); }
+				throw ex;
+			}
 		}
 	}
 }
