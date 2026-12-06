@@ -1,6 +1,6 @@
 package DAO;
 
-import Util.ConnectDB;
+import ConnectDB.Connect;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.Date;
@@ -28,7 +28,7 @@ public class ThongKeDAO {
 				+ "OR hd.trangThai LIKE N'%huỷ%' THEN hd.maHD END) AS soHoaDonHuy "
 				+ "FROM HoaDon hd LEFT JOIN ChiTietHoaDon ct ON ct.maHD=hd.maHD "
 				+ "WHERE hd.ngayLap>=? AND hd.ngayLap<DATEADD(day,1,?)";
-		try (Connection con = ConnectDB.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setDate(1, tuNgay);
 			ps.setDate(2, denNgay);
 			try (ResultSet rs = ps.executeQuery()) {
@@ -51,7 +51,7 @@ public class ThongKeDAO {
 				+ "WHERE hd.ngayLap>=? AND hd.ngayLap<DATEADD(day,1,?) " + "AND hd.trangThai=N'Đã thanh toán' "
 				+ "GROUP BY sp.maSP,sp.tenSP " + "ORDER BY SUM(ct.soLuong) DESC,sp.tenSP";
 		List<SanPhamBanChay> result = new ArrayList<>();
-		try (Connection con = ConnectDB.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setInt(1, gioiHan);
 			ps.setDate(2, tuNgay);
 			ps.setDate(3, denNgay);
@@ -75,7 +75,7 @@ public class ThongKeDAO {
 				ORDER BY h.ngayLap DESC, h.maHD DESC
 				""";
 		List<Object[]> rows = new ArrayList<>();
-		try (Connection con = ConnectDB.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setInt(1, gioiHan);
 			ps.setTimestamp(2, Timestamp.valueOf(ngay.atStartOfDay()));
 			ps.setTimestamp(3, Timestamp.valueOf(ngay.plusDays(1).atStartOfDay()));
@@ -94,7 +94,7 @@ public class ThongKeDAO {
 	public List<Object[]> sanPhamSapHet(int gioiHan) throws SQLException {
 		String sql = "SELECT TOP (?) maSP,tenSP,soLuongTon FROM SanPham WHERE soLuongTon<=5 ORDER BY soLuongTon,tenSP";
 		List<Object[]> rows = new ArrayList<>();
-		try (Connection con = ConnectDB.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setInt(1, gioiHan);
 			try (ResultSet rs = ps.executeQuery()) {
 				while (rs.next())
@@ -113,7 +113,7 @@ public class ThongKeDAO {
 				+ "WHERE hd.ngayLap>=? AND hd.ngayLap<DATEADD(day,1,?) " + "AND hd.trangThai=N'Đã thanh toán' "
 				+ "GROUP BY " + ky + " ORDER BY ky";
 		Map<Date, BigDecimal> result = new LinkedHashMap<>();
-		try (Connection con = ConnectDB.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setDate(1, tuNgay);
 			ps.setDate(2, denNgay);
 			try (ResultSet rs = ps.executeQuery()) {
@@ -132,7 +132,7 @@ public class ThongKeDAO {
 				+ "WHERE hd.ngayLap>=? AND hd.ngayLap<DATEADD(day,1,?) " + "AND hd.trangThai=N'Đã thanh toán' "
 				+ "GROUP BY dm.tenDM ORDER BY doanhThu DESC";
 		Map<String, BigDecimal> result = new LinkedHashMap<>();
-		try (Connection con = ConnectDB.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setDate(1, tuNgay);
 			ps.setDate(2, denNgay);
 			try (ResultSet rs = ps.executeQuery()) {
