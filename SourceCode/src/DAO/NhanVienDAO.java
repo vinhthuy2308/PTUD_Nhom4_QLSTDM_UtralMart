@@ -3,7 +3,7 @@ package DAO;
 import Entity.NhanVien;
 import Entity.TaiKhoan;
 import Entity.VaiTro;
-import Util.ConnectDB;
+import ConnectDB.Connect;
 import Util.PasswordUtil;
 
 import java.sql.Connection;
@@ -23,7 +23,7 @@ public class NhanVienDAO {
 
 	public List<NhanVien> getAll() throws SQLException {
 		List<NhanVien> result = new ArrayList<>();
-		try (Connection con = ConnectDB.getConnection();
+		try (Connection con = Connect.moKetNoiMoi();
 				PreparedStatement ps = con.prepareStatement(SELECT_JOIN + "ORDER BY nv.maNV");
 				ResultSet rs = ps.executeQuery()) {
 			while (rs.next())
@@ -33,7 +33,7 @@ public class NhanVienDAO {
 	}
 
 	public NhanVien timTheoMa(String maNV) throws SQLException {
-		try (Connection con = ConnectDB.getConnection();
+		try (Connection con = Connect.moKetNoiMoi();
 				PreparedStatement ps = con.prepareStatement(SELECT_JOIN + "WHERE nv.maNV=?")) {
 			ps.setString(1, maNV);
 			try (ResultSet rs = ps.executeQuery()) {
@@ -49,7 +49,7 @@ public class NhanVienDAO {
 		String sqlNV = "INSERT INTO NhanVien(maNV,hoTen,ngaySinh,diaChi,ngayVaoLam,soDienThoai,email,trangThai) "
 				+ "VALUES(?,?,?,?,?,?,?,?)";
 		String sqlTK = "INSERT INTO TaiKhoan(tenDangNhap,matKhau,matKhauHash,maNV,vaiTro,trangThai) VALUES(?,?,?,?,?,?)";
-		try (Connection con = ConnectDB.getConnection()) {
+		try (Connection con = Connect.moKetNoiMoi()) {
 			boolean oldAutoCommit = con.getAutoCommit();
 			int oldIsolation = con.getTransactionIsolation();
 			con.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
@@ -89,7 +89,7 @@ public class NhanVienDAO {
 	public boolean capNhat(NhanVien nv) throws SQLException {
 		String sql = "UPDATE NhanVien SET hoTen=?,ngaySinh=?,diaChi=?,ngayVaoLam=?,"
 				+ "soDienThoai=?,email=?,trangThai=? WHERE maNV=?";
-		try (Connection con = ConnectDB.getConnection()) {
+		try (Connection con = Connect.moKetNoiMoi()) {
 			boolean oldAutoCommit = con.getAutoCommit();
 			con.setAutoCommit(false);
 			try {
@@ -131,7 +131,7 @@ public class NhanVienDAO {
 
 	public boolean kiemTraTrung(String soDienThoai, String email) throws SQLException {
 		String sql = "SELECT COUNT(*) FROM NhanVien WHERE soDienThoai=? OR LOWER(email)=LOWER(?)";
-		try (Connection con = ConnectDB.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setString(1, soDienThoai);
 			ps.setString(2, email);
 			try (ResultSet rs = ps.executeQuery()) {
@@ -142,7 +142,7 @@ public class NhanVienDAO {
 
 	public boolean kiemTraTrung(String soDienThoai, String email, String maNVBohQua) throws SQLException {
 		String sql = "SELECT COUNT(*) FROM NhanVien WHERE (soDienThoai=? OR LOWER(email)=LOWER(?)) AND maNV<>?";
-		try (Connection con = ConnectDB.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setString(1, soDienThoai);
 			ps.setString(2, email);
 			ps.setString(3, maNVBohQua);
