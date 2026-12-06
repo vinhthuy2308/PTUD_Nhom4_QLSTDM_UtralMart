@@ -4,7 +4,7 @@ import Entity.CaLam;
 import Entity.MauCaLam;
 import Entity.NhanVien;
 import Entity.PhanCongCaTruc;
-import Util.ConnectDB;
+import ConnectDB.Connect;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
@@ -24,7 +24,7 @@ public class PhanCongCaTrucDAO {
 		String sql = "SELECT COUNT(*) FROM PhanCongCaTruc pc JOIN CaLam ca ON ca.maCa=pc.maCa "
 				+ "WHERE pc.maNV=? AND pc.ngayTruc=? " + "AND CONVERT(TIME, ca.gioBatDau) < CONVERT(TIME, ?) "
 				+ "AND CONVERT(TIME, ca.gioKetThuc) > CONVERT(TIME, ?) " + "AND (? IS NULL OR pc.maPhanCong<>?)";
-		try (Connection con = ConnectDB.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setString(1, maNV);
 			ps.setDate(2, ngay);
 			ps.setTime(3, gioKT);
@@ -39,7 +39,7 @@ public class PhanCongCaTrucDAO {
 
 	public boolean capNhat(PhanCongCaTruc assignment) throws SQLException {
 		String sql = "UPDATE PhanCongCaTruc SET maNV=?, maCa=?, ngayTruc=? WHERE maPhanCong=?";
-		try (Connection con = ConnectDB.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setString(1, assignment.getNhanVien().getMaNV());
 			ps.setString(2, assignment.getCaLam().getMaCa());
 			ps.setDate(3, Date.valueOf(assignment.getNgayTruc()));
@@ -49,7 +49,7 @@ public class PhanCongCaTrucDAO {
 	}
 
 	public boolean xoa(String maPhanCong) throws SQLException {
-		try (Connection con = ConnectDB.getConnection();
+		try (Connection con = Connect.moKetNoiMoi();
 				PreparedStatement ps = con.prepareStatement("DELETE FROM PhanCongCaTruc WHERE maPhanCong=?")) {
 			ps.setString(1, maPhanCong);
 			return ps.executeUpdate() > 0;
@@ -58,7 +58,7 @@ public class PhanCongCaTrucDAO {
 
 	public boolean them(PhanCongCaTruc pc) throws SQLException {
 		String sql = "INSERT INTO PhanCongCaTruc(maPhanCong,maNV,maCa,ngayTruc) VALUES(?,?,?,?)";
-		try (Connection con = ConnectDB.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setString(1, pc.getMaPhanCong() == null ? phatSinhMaPhanCong(con) : pc.getMaPhanCong());
 			ps.setString(2, pc.getNhanVien().getMaNV());
 			ps.setString(3, pc.getCaLam().getMaCa());
@@ -82,7 +82,7 @@ public class PhanCongCaTrucDAO {
 				+ "JOIN MauCaLam m ON m.maLoaiCa=ca.maLoaiCa "
 				+ dieuKien + " ORDER BY pc.ngayTruc,ca.gioBatDau";
 		List<PhanCongCaTruc> result = new ArrayList<>();
-		try (Connection con = ConnectDB.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
 			if (maNV != null)
 				ps.setString(1, maNV);
 			else
