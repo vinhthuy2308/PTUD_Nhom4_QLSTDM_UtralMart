@@ -2,7 +2,7 @@ package DAO;
 
 import Entity.CaLam;
 import Entity.MauCaLam;
-import Util.ConnectDB;
+import ConnectDB.Connect;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
@@ -21,7 +21,7 @@ public class CaLamDAO {
 	public List<MauCaLam> getMauCa() throws SQLException {
 		String sql = "SELECT maLoaiCa, tenCa, gioBatDau, gioKetThuc FROM MauCaLam ORDER BY maLoaiCa";
 		List<MauCaLam> result = new ArrayList<>();
-		try (Connection con = ConnectDB.getConnection();
+		try (Connection con = Connect.moKetNoiMoi();
 				PreparedStatement ps = con.prepareStatement(sql);
 				ResultSet rs = ps.executeQuery()) {
 			while (rs.next()) {
@@ -34,7 +34,7 @@ public class CaLamDAO {
 
 	public MauCaLam getMauCa(String maLoaiCa) throws SQLException {
 		String sql = "SELECT maLoaiCa, tenCa, gioBatDau, gioKetThuc FROM MauCaLam WHERE maLoaiCa=?";
-		try (Connection con = ConnectDB.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setString(1, maLoaiCa);
 			try (ResultSet rs = ps.executeQuery()) {
 				if (!rs.next())
@@ -47,7 +47,7 @@ public class CaLamDAO {
 
 	/** Tạo một mã dùng chung cho đúng một loại ca trong đúng một ngày. */
 	public CaLam taoHoacLayCaNgay(String maLoaiCa, LocalDate ngay) throws SQLException {
-		try (Connection con = ConnectDB.getConnection()) {
+		try (Connection con = Connect.moKetNoiMoi()) {
 			CaLam existing = timCaNgay(con, maLoaiCa, ngay);
 			if (existing != null)
 				return existing;
