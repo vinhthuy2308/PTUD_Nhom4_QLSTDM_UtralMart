@@ -76,21 +76,8 @@ public class SanPhamController {
 	}
 
 	public BigDecimal tinhGiaBanTheoDanhMuc(BigDecimal giaNhap, DanhMucSanPham dm) {
-		if (giaNhap == null || giaNhap.signum() < 0)
-			throw new IllegalArgumentException("Đơn giá nhập không hợp lệ.");
-
-		if (dm == null || dm.getTyLeLoiNhuan() == null)
-			throw new IllegalArgumentException("Danh mục chưa khai báo tỷ lệ lợi nhuận.");
-
-		if (dm.getTyLeLoiNhuan().signum() < 0 || dm.getThue() == null
-				|| dm.getThue().getPhanTram() == null || dm.getThue().getPhanTram().signum() < 0
-				|| dm.getThue().getPhanTram().compareTo(BigDecimal.valueOf(100)) > 0)
-			throw new IllegalArgumentException("Danh mục thiếu hoặc sai cấu hình lợi nhuận/thuế.");
-		// tyLeLoiNhuan lưu dạng 20 nghĩa là 20%, không phải 0,20.
-		return giaNhap.multiply(BigDecimal.ONE.add(dm.getTyLeLoiNhuan().movePointLeft(2)))
-				.multiply(BigDecimal.ONE.add(dm.getThue().getPhanTram().movePointLeft(2)))
-				.setScale(0, java.math.RoundingMode.HALF_UP);
-	}
+        return new SanPham(null, null, giaNhap, 0, null, true, null, dm, null, false).tinhGiaBan();
+    }
 
 	public boolean themSanPham(SanPham s) throws Exception {
 		validate(s);
@@ -98,13 +85,13 @@ public class SanPhamController {
 		if (dao.kiemTraTrung(s.getMaSP(), s.getTenSP()))
 			throw new IllegalArgumentException("Mã hoặc tên sản phẩm đã tồn tại.");
 
-		s.setGiaBan(tinhGiaBan(s.getDonGiaNhap(), s.getMaDM()));
+		s.setGiaBan();
 		return dao.them(s);
 	}
 
 	public boolean capNhat(SanPham s) throws Exception {
 		validate(s);
-		s.setGiaBan(tinhGiaBan(s.getDonGiaNhap(), s.getMaDM()));
+		s.setGiaBan();
 		return dao.capNhat(s);
 	}
 

@@ -32,7 +32,7 @@ public class SanPhamDAO {
 
 		return new SanPham(rs.getString("maSP"), rs.getString("tenSP"), rs.getBigDecimal("donGiaNhap"),
 				rs.getInt("soLuongTon"), rs.getString("thongSoKyThuat"), rs.getBoolean("trangThaiSanPham"),
-				rs.getBigDecimal("giaBan"), rs.getString("duongDanAnh"), danhMuc, nhaCungCap,
+				rs.getString("duongDanAnh"), danhMuc, nhaCungCap,
 				rs.getBoolean("quanLySerial"));
 	}
 
