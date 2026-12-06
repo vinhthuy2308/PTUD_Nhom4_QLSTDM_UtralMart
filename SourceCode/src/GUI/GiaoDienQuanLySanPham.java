@@ -724,7 +724,7 @@ public class GiaoDienQuanLySanPham extends JPanel {
 					}
 					SanPham updated = new SanPham(maSP, ten.getText().trim(), docGiaNhap(giaNhap.getText()),
 							Integer.parseInt(ton.getText().trim()), thongSo.getText().trim(), trangThai.isSelected(),
-							null, sp.getDuongDanAnh(), dm, controller.layNhaCungCap(suppliers.get(viTriNcc)[0]),
+							sp.getDuongDanAnh(), dm, controller.layNhaCungCap(suppliers.get(viTriNcc)[0]),
 							sp.isQuanLySerial());
 					if (!controller.capNhat(updated)) {
 						throw new IllegalStateException("Không lưu được sản phẩm.");
@@ -952,7 +952,7 @@ public class GiaoDienQuanLySanPham extends JPanel {
 			SanPham s = new SanPham(ma, layGiaTriNhap(name, "Nhập tên sản phẩm").trim(),
 					new BigDecimal(layGiaTriNhap(cost, "Ví dụ: 2500000")),
 					Integer.parseInt(layGiaTriNhap(qty, "Nhập số lượng tồn (từ 0 trở lên)")),
-					layGiaTriNhap(spec, "Nhập thông số kỹ thuật").trim(), active.isSelected(), null, null,
+					layGiaTriNhap(spec, "Nhập thông số kỹ thuật").trim(), active.isSelected(), null,
 					controller.layDanhMuc(dm.split(" \\|")[0]), controller.layNhaCungCap(ncc.split(" \\|")[0]), false);
 
 			if (selectedImage[0] != null) {

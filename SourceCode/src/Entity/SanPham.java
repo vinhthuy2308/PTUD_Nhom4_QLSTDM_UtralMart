@@ -16,7 +16,7 @@ public class SanPham {
 	}
 
 	public SanPham(String maSP, String tenSP, BigDecimal donGiaNhap, int soLuongTon, String thongSoKyThuat,
-			boolean trangThaiSanPham, BigDecimal giaBan, String duongDanAnh, DanhMucSanPham danhMuc,
+			boolean trangThaiSanPham, String duongDanAnh, DanhMucSanPham danhMuc,
 			NhaCungCap nhaCungCap, boolean quanLySerial) {
 		this.maSP = maSP;
 		this.tenSP = tenSP;
@@ -24,7 +24,6 @@ public class SanPham {
 		this.soLuongTon = soLuongTon;
 		this.thongSoKyThuat = thongSoKyThuat;
 		this.trangThaiSanPham = trangThaiSanPham;
-		this.giaBan = giaBan;
 		this.duongDanAnh = duongDanAnh;
 		this.danhMuc = danhMuc;
 		this.nhaCungCap = nhaCungCap;
@@ -48,12 +47,22 @@ public class SanPham {
 	}
 
 	public BigDecimal getGiaBan() {
+		setGiaBan();
 		return giaBan;
 	}
 
-	public void setGiaBan(BigDecimal giaBan) {
-		this.giaBan = giaBan;
-	}
+	public BigDecimal tinhGiaBan() {
+        if (donGiaNhap == null || donGiaNhap.signum() < 0 || danhMuc == null
+                || danhMuc.getTyLeLoiNhuan() == null || danhMuc.getTyLeLoiNhuan().signum() < 0
+                || getPhanTramThue() == null || getPhanTramThue().signum() < 0
+                || getPhanTramThue().compareTo(BigDecimal.valueOf(100)) > 0)
+            throw new IllegalArgumentException("Thiếu hoặc sai giá nhập, lợi nhuận, thuế danh mục.");
+        return donGiaNhap.multiply(BigDecimal.ONE.add(danhMuc.getTyLeLoiNhuan().movePointLeft(2)))
+                .multiply(BigDecimal.ONE.add(getPhanTramThue().movePointLeft(2)))
+                .setScale(0, java.math.RoundingMode.HALF_UP);
+    }
+
+    public void setGiaBan() { giaBan = tinhGiaBan(); }
 
 	public int getSoLuongTon() {
 		return soLuongTon;
