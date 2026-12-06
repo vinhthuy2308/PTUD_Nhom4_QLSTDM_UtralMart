@@ -16,6 +16,7 @@ public class PhieuDoiTra {
 	private NhanVien nhanVienLap;
 
 	private BigDecimal phiDoiTra;
+    private BigDecimal tyLePhiDoiTra = BigDecimal.TEN;
 	private boolean loiKyThuat;
 	private BigDecimal tongTienHangTra = BigDecimal.ZERO;
 	private BigDecimal tongTienHangNhan = BigDecimal.ZERO;
@@ -56,13 +57,8 @@ public class PhieuDoiTra {
 		setLyDo(phieu.getLyDo());
 		setHoaDon(phieu.getHoaDon());
 		setNhanVienLap(phieu.getNhanVienLap());
-		setPhiDoiTra(phieu.getPhiDoiTra());
+		setTyLePhiDoiTra(phieu.getTyLePhiDoiTra());
 		setLoiKyThuat(phieu.isLoiKyThuat());
-		setTongTienHangTra(phieu.getTongTienHangTra());
-		setTongTienHangNhan(phieu.getTongTienHangNhan());
-		setTienChenhLech(phieu.getTienChenhLech());
-		setTongTienHoan(phieu.getTongTienHoan());
-		setTienKhachTraThem(phieu.getTienKhachTraThem());
 
 		for (ChiTietDoiTra chiTiet : phieu.getDanhSachChiTiet()) {
 
@@ -93,6 +89,7 @@ public class PhieuDoiTra {
 	}
 
 	public BigDecimal getPhiDoiTra() {
+		setPhiDoiTra();
 		return phiDoiTra;
 	}
 
@@ -156,13 +153,17 @@ public class PhieuDoiTra {
 		this.nhanVienLap = nhanVienLap;
 	}
 
-	public void setPhiDoiTra(BigDecimal phiDoiTra) {
-		if (phiDoiTra == null || phiDoiTra.signum() < 0) {
-			throw new IllegalArgumentException("Phí đổi trả không được âm.");
-		}
-
-		this.phiDoiTra = phiDoiTra;
-	}
+	public BigDecimal getTyLePhiDoiTra() { return tyLePhiDoiTra; }
+    public void setTyLePhiDoiTra(BigDecimal value) {
+        if (value == null || value.signum() < 0 || value.compareTo(BigDecimal.valueOf(100)) > 0)
+            throw new IllegalArgumentException("Tỷ lệ phí phải từ 0 đến 100%.");
+        tyLePhiDoiTra = value;
+    }
+    public BigDecimal tinhPhiDoiTra() {
+        return loiKyThuat ? BigDecimal.ZERO : tinhTongTienHangTra().multiply(tyLePhiDoiTra)
+                .movePointLeft(2).setScale(2, java.math.RoundingMode.HALF_UP);
+    }
+    public void setPhiDoiTra() { phiDoiTra = tinhPhiDoiTra(); }
 
 	// ================= QUẢN LÝ CHI TIẾT =================
 
@@ -198,44 +199,51 @@ public class PhieuDoiTra {
 
 	// Các kết quả được Controller tính và gán.
 	public BigDecimal getTongTienHangTra() {
+		setTongTienHangTra();
 		return tongTienHangTra;
 	}
 
-	public void setTongTienHangTra(BigDecimal tongTienHangTra) {
-		this.tongTienHangTra = tongTienHangTra;
-	}
+	public BigDecimal tinhTongTienHangTra() { return tinhTong(HINHTHUCDOITRA.TRA_HANG); }
+    public void setTongTienHangTra() { tongTienHangTra = tinhTongTienHangTra(); }
 
 	public BigDecimal getTongTienHangNhan() {
+		setTongTienHangNhan();
 		return tongTienHangNhan;
 	}
 
-	public void setTongTienHangNhan(BigDecimal tongTienHangNhan) {
-		this.tongTienHangNhan = tongTienHangNhan;
-	}
+	public BigDecimal tinhTongTienHangNhan() { return tinhTong(HINHTHUCDOITRA.DOI_HANG); }
+    public void setTongTienHangNhan() { tongTienHangNhan = tinhTongTienHangNhan(); }
 
 	public BigDecimal getTienChenhLech() {
+		setTienChenhLech();
 		return tienChenhLech;
 	}
 
-	public void setTienChenhLech(BigDecimal tienChenhLech) {
-		this.tienChenhLech = tienChenhLech;
-	}
+	public BigDecimal tinhTienChenhLech() { return tinhTongTienHangNhan().subtract(tinhTongTienHangTra()).add(tinhPhiDoiTra()); }
+    public void setTienChenhLech() { tienChenhLech = tinhTienChenhLech(); }
 
 	public BigDecimal getTongTienHoan() {
+		setTongTienHoan();
 		return tongTienHoan;
 	}
 
-	public void setTongTienHoan(BigDecimal tongTienHoan) {
-		this.tongTienHoan = tongTienHoan;
-	}
+	public BigDecimal tinhTongTienHoan() { return tinhTienChenhLech().negate().max(BigDecimal.ZERO); }
+    public void setTongTienHoan() { tongTienHoan = tinhTongTienHoan(); }
 
 	public BigDecimal getTienKhachTraThem() {
+		setTienKhachTraThem();
 		return tienKhachTraThem;
 	}
 
-	public void setTienKhachTraThem(BigDecimal tienKhachTraThem) {
-		this.tienKhachTraThem = tienKhachTraThem;
-	}
+	public BigDecimal tinhTienKhachTraThem() { return tinhTienChenhLech().max(BigDecimal.ZERO); }
+    public void setTienKhachTraThem() { tienKhachTraThem = tinhTienKhachTraThem(); }
+
+    private BigDecimal tinhTong(HINHTHUCDOITRA loai) {
+        BigDecimal tong = BigDecimal.ZERO;
+        for (ChiTietDoiTra ct : danhSachChiTiet)
+            if (ct.getHinhThuc() == loai) tong = tong.add(ct.tinhThanhTien());
+        return tong;
+    }
 
 	@Override
 	public String toString() {

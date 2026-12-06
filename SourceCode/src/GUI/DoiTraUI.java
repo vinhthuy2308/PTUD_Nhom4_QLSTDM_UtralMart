@@ -212,9 +212,9 @@ public class DoiTraUI extends JPanel {
         final JTextField invoiceQuery=field(30);
         final DefaultTableModel invoicesModel=readOnly("Hóa đơn","Ngày mua","Khách hàng","Tổng tiền","Trạng thái");
         final JTable invoicesTable=table(invoicesModel);
-        List<HoaDon> invoices=new ArrayList<>();
+        List<DTO.HoaDonTraCuu> invoices=new ArrayList<>();
         class InvoiceMatches {
-            List<HoaDon> values;Map<String,String> names=new LinkedHashMap<>();
+            List<DTO.HoaDonTraCuu> values;Map<String,String> names=new LinkedHashMap<>();
         }
         HoaDon invoice;
         KhachHang customer;
@@ -319,13 +319,13 @@ public class DoiTraUI extends JPanel {
             String q=invoiceQuery.getText().trim();
             work(this,()->{
                 InvoiceMatches data=new InvoiceMatches();data.values=controller.timHoaDonTheoTuKhoa(q);
-                for(HoaDon hd:data.values){String id=maKhachHang(hd);if(id!=null&&!data.names.containsKey(id)){
-                    KhachHang kh=controller.layKhachHang(hd);data.names.put(id,kh==null?id:kh.getHoTen());
+                for(DTO.HoaDonTraCuu hd:data.values){String id=maKhachHang(hd);if(id!=null&&!data.names.containsKey(id)){
+                    data.names.put(id,hd.getTenKhachHang()==null?id:hd.getTenKhachHang());
                 }}return data;
             },data->{
-                List<HoaDon> rows=data.values;
+                List<DTO.HoaDonTraCuu> rows=data.values;
                 invoices=rows;invoicesModel.setRowCount(0);
-                for(HoaDon h:rows)invoicesModel.addRow(new Object[]{h.getMaHD(),h.getNgayLap()==null?"":h.getNgayLap().format(TIME),
+                for(DTO.HoaDonTraCuu h:rows)invoicesModel.addRow(new Object[]{h.getMaHD(),h.getNgayLap()==null?"":h.getNgayLap().format(TIME),
                     maKhachHang(h)==null?"Khách lẻ":data.names.getOrDefault(maKhachHang(h),maKhachHang(h)),money.format(h.getTongTien()),h.getTrangThai()});
                 if(!rows.isEmpty())invoicesTable.setRowSelectionInterval(0,0);
                 next.setEnabled(!rows.isEmpty());status.setText(rows.isEmpty()?"Không tìm thấy hóa đơn. Kiểm tra mã hóa đơn hoặc SĐT.":"Tìm thấy "+rows.size()+" hóa đơn. Chọn một hóa đơn để tiếp tục.");
@@ -598,6 +598,7 @@ public class DoiTraUI extends JPanel {
             }
         }.execute();
     }
+    private static String maKhachHang(DTO.HoaDonTraCuu hd) { return hd==null?null:hd.getMaKH(); }
     private static String maKhachHang(HoaDon hd) {
         return hd == null || hd.getKhachHang() == null ? null : hd.getKhachHang().getMaKH();
     }

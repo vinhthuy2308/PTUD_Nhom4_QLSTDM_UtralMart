@@ -8,6 +8,11 @@ public class ChiTietDoiTra {
 	private BigDecimal donGia;
 	// Controller xác định giá trị dòng trước khi xem trước hoặc lưu.
 	private BigDecimal thanhTien;
+	// Căn cứ trả hàng: dữ liệu gốc và lịch sử các lần trả trước, không phải kết quả
+	// nhập tay.
+	private ChiTietHoaDon chiTietGoc;
+	private int soLuongDaTra;
+	private BigDecimal tienDaTra = BigDecimal.ZERO;
 	private SanPham sanPham;
 	private HINHTHUCDOITRA hinhThuc;
 	private PhieuDoiTra phieuDoiTra;
@@ -38,7 +43,9 @@ public class ChiTietDoiTra {
 		setDonGia(chiTiet.getDonGia());
 		setSanPham(chiTiet.getSanPham());
 		setHinhThuc(chiTiet.getHinhThuc());
-		this.thanhTien = chiTiet.getThanhTien();
+		this.chiTietGoc = chiTiet.chiTietGoc;
+		this.soLuongDaTra = chiTiet.soLuongDaTra;
+		this.tienDaTra = chiTiet.tienDaTra;
 	}
 
 	// ================= GETTER =================
@@ -64,6 +71,7 @@ public class ChiTietDoiTra {
 	}
 
 	public BigDecimal getThanhTien() {
+		setThanhTien();
 		return thanhTien;
 	}
 
@@ -131,11 +139,37 @@ public class ChiTietDoiTra {
 				+ ", donGia=" + donGia + ", thanhTien=" + thanhTien + ", hinhThuc=" + hinhThuc + '}';
 	}
 
-	public void setThanhTien(BigDecimal thanhTien) {
-		if (thanhTien == null || thanhTien.signum() < 0) {
-			throw new IllegalArgumentException("Thành tiền không được âm hoặc null.");
-		}
-		this.thanhTien = thanhTien;
+	public void setCanCuTraHang(ChiTietHoaDon goc, int daTra, BigDecimal tienDaTra) {
+		if (goc == null || daTra < 0 || tienDaTra == null || tienDaTra.signum() < 0)
+			throw new IllegalArgumentException("Căn cứ trả hàng không hợp lệ.");
+		this.chiTietGoc = goc;
+		this.soLuongDaTra = daTra;
+		this.tienDaTra = tienDaTra;
+	}
+
+	public BigDecimal tinhThanhTien() {
+		if (chiTietGoc == null)
+			return donGia.multiply(BigDecimal.valueOf(soLuong)).setScale(2, java.math.RoundingMode.HALF_UP);
+		return tinhTienTraLanNay(chiTietGoc.tinhTienThucTra(), chiTietGoc.getSoLuong(), soLuongDaTra, tienDaTra,
+				soLuong);
+	}
+
+	public static BigDecimal tinhTienTraLanNay(BigDecimal tongGoc, int soMua, int daTra, BigDecimal tienDaTra,
+			int soLanNay) {
+		if (tongGoc == null || tienDaTra == null || tongGoc.signum() < 0 || tienDaTra.signum() < 0 || soMua <= 0
+				|| daTra < 0 || soLanNay <= 0 || (long) daTra + soLanNay > soMua)
+			throw new IllegalArgumentException("Số lượng hoặc căn cứ tiền trả không hợp lệ.");
+		BigDecimal tong = tongGoc.setScale(2, java.math.RoundingMode.HALF_UP);
+		BigDecimal luyKe = tong.multiply(BigDecimal.valueOf((long) daTra + soLanNay)).divide(BigDecimal.valueOf(soMua),
+				2, java.math.RoundingMode.HALF_UP);
+		BigDecimal lanNay = luyKe.subtract(tienDaTra);
+		if (lanNay.signum() < 0 || tienDaTra.compareTo(tong) > 0)
+			throw new IllegalArgumentException("Lịch sử tiền trả không khớp hóa đơn.");
+		return lanNay;
+	}
+
+	public void setThanhTien() {
+		thanhTien = tinhThanhTien();
 	}
 
 }
