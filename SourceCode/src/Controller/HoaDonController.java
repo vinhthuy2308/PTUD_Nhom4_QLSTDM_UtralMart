@@ -102,6 +102,7 @@ public class HoaDonController {
 
 	// GUI gọi sau khi nhân viên đã xác nhận thu tiền.
 	public String xacNhanVaLuuHoaDon(HoaDon hoaDon, String phuongThucTT, BigDecimal tienKhachTra) throws SQLException {
+		Util.PhienDangNhap.yeuCau("HOA_DON_TAO");
 		if (hoaDon == null || hoaDon.getNgayLap() == null || hoaDon.getNhanVienLap() == null
 				|| laTrong(hoaDon.getNhanVienLap().getMaNV())) {
 			throw new IllegalArgumentException("Thiếu ngày lập hoặc nhân viên lập hóa đơn.");
@@ -191,6 +192,7 @@ public class HoaDonController {
 
     public HoaDonDAO.ThongTinCoc nhanDatCoc(HoaDon hd, BigDecimal coc, String phuongThuc,
 			String thamChieu) throws SQLException {
+		Util.PhienDangNhap.yeuCau("HOA_DON_COC");
 		if (hd == null || hd.getKhachHang() == null || laTrong(hd.getKhachHang().getMaKH()))
 			throw new IllegalArgumentException("Hãy chọn khách hàng trước khi nhận cọc.");
 		if (hd.getNhanVienLap() == null || laTrong(hd.getNhanVienLap().getMaNV()) || hd.getNgayLap() == null)
@@ -212,6 +214,7 @@ public class HoaDonController {
 
 	public HoaDon thuTienDatCoc(String maHD, String maNV, String phuongThuc, BigDecimal soTien,
 			String thamChieu, Map<String, List<String>> serial) throws SQLException {
+		Util.PhienDangNhap.yeuCau("HOA_DON_COC");
 		kiemTraTienCoc(soTien);
 		String pt = chuanHoaPhuongThuc(phuongThuc);
 		return hoaDonDAO.thuConLai(maHD, maNV, pt, soTien, chuanHoaThamChieu(pt, thamChieu), serial,
@@ -219,6 +222,7 @@ public class HoaDonController {
 	}
 
 	public void ghiNhanHoanCoc(String maHD, String maNV, String phuongThuc, String thamChieu) throws SQLException {
+		Util.PhienDangNhap.yeuCau("HOA_DON_COC");
 		String pt = chuanHoaPhuongThuc(phuongThuc);
 		hoaDonDAO.hoanCoc(maHD, maNV, pt, chuanHoaThamChieu(pt, thamChieu));
 	}
