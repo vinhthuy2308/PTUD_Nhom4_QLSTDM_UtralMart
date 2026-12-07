@@ -152,6 +152,12 @@ public class NhanVienDAO {
 		}
 	}
 
+	public String xemTruocMa(java.time.LocalDate ngay) throws SQLException {
+		try (Connection con = Connect.moKetNoiMoi()) {
+			return phatSinhMaNV(con, ngay);
+		}
+	}
+
 	private String phatSinhMaNV(Connection con, LocalDate ngayVaoLam) throws SQLException {
 		String prefix = String.format("NV%02d", ngayVaoLam.getYear() % 100);
 		String sql = "SELECT MAX(TRY_CONVERT(INT,RIGHT(maNV,4))) FROM dbo.NhanVien WITH (UPDLOCK,HOLDLOCK) WHERE maNV LIKE ?";
@@ -170,7 +176,7 @@ public class NhanVienDAO {
 	}
 
 	private String phatSinhTenDangNhap(Connection con, String maNV) throws SQLException {
-		String base = "nv" + maNV.substring(2);
+		String base = maNV;
 		String candidate = base;
 		int suffix = 1;
 		String sql = "SELECT 1 FROM dbo.TaiKhoan WITH (UPDLOCK,HOLDLOCK) WHERE tenDangNhap=?";

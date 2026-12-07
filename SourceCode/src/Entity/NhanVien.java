@@ -11,14 +11,16 @@ public class NhanVien {
 	private LocalDate ngayVaoLam;
 	private String soDienThoai;
 	private String email;
-	private boolean dangLam = true;
+	private boolean dangLam;
 	private TaiKhoan taiKhoan;
 
 	public NhanVien() {
+		this.dangLam = true;
 	}
 
 	public NhanVien(String maNV, String hoTen, LocalDate ngaySinh, String diaChi, LocalDate ngayVaoLam,
 			String soDienThoai, String email) {
+		this();
 		setMaNV(maNV);
 		setHoTen(hoTen);
 		setNgaySinh(ngaySinh);

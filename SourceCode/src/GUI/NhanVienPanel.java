@@ -22,7 +22,8 @@ import java.util.function.Supplier;
 /** Employee list, account creation, and checkbox filters in one screen. */
 public class NhanVienPanel extends JPanel {
 	private static final Color BACKGROUND = new Color(247, 248, 250);
-	private static final Color CYAN_HEADER = new Color(215, 244, 248);
+	private JDialog dialog;
+	private final List<JComponent> dateControls = new ArrayList<>();
 	private static final Color TEXT = new Color(45, 45, 45);
 	private static final String SEARCH_PROMPT = "Tìm mã, tên, SĐT, email hoặc tài khoản";
 	private boolean searchPromptActive = true;
@@ -34,10 +35,11 @@ public class NhanVienPanel extends JPanel {
 	private final JCheckBox locBanHang = new JCheckBox("Bán hàng");
 	private final JCheckBox locCSKH = new JCheckBox("Chăm sóc");
 	private final JCheckBox locTatCaTrangThai = new JCheckBox("Tất cả");
-	private final JCheckBox locDangLam = new JCheckBox("Đang làm");
+	private final JCheckBox locDangLam = new JCheckBox("Đang làm", true);
 	private final JCheckBox locDaNghi = new JCheckBox("Đã nghỉ");
 	private final JLabel thongTinLoc = new JLabel("Chọn trạng thái để xem nhân viên");
 
+	private final JComboBox<String> tinhTrang = new JComboBox<>(new String[]{"Đang làm","Đã nghỉ"});
 	private final JTextField ma = new JTextField(12);
 	private final JTextField hoTen = new JTextField(16);
 	private final JTextField ngaySinh = new JTextField("01/01/2000", 10);
@@ -55,7 +57,7 @@ public class NhanVienPanel extends JPanel {
 	private final JButton btnLuu = new JButton("Lưu nhân viên");
 	private final JButton btnCapNhat = new JButton("Cập nhật");
 	private final DefaultTableModel model = new DefaultTableModel(
-			new Object[] { "Mã NV", "Họ tên", "Tên tài khoản", "Vai trò", "SĐT", "Trạng thái", "Chi tiết" }, 0) {
+			new Object[] { "Mã NV", "Họ tên", "Tên tài khoản", "Vai trò", "SĐT", "Trạng thái" }, 0) {
 		@Override
 		public boolean isCellEditable(int row, int column) {
 			return false;
@@ -184,8 +186,10 @@ public class NhanVienPanel extends JPanel {
 		panel.setOpaque(false);
 		javax.swing.border.TitledBorder border = BorderFactory.createTitledBorder(ten);
 		border.setTitleColor(TEXT);
+		border.setTitleFont(new Font("Arial", Font.BOLD, 16));
 		panel.setBorder(border);
 		for (JCheckBox check : checks) {
+			check.setFont(new Font("Arial", Font.PLAIN, 15));
 			check.setOpaque(false);
 			panel.add(check);
 		}
@@ -214,7 +218,22 @@ public class NhanVienPanel extends JPanel {
 		btnThem.setFocusPainted(false);
 		btnThem.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		tieuDe.add(nhan, BorderLayout.WEST);
-		tieuDe.add(btnThem, BorderLayout.EAST);
+		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+		buttons.setOpaque(false);
+		JButton view = new JButton("Xem nhân viên");
+		JButton edit = new JButton("Sửa nhân viên");
+		for (JButton button : new JButton[]{view, edit, btnThem}) {
+			buttons.add(button);
+		}
+		view.setEnabled(false);
+		edit.setEnabled(false);
+		table.getSelectionModel().addListSelectionListener(e -> {
+			view.setEnabled(table.getSelectedRow() >= 0);
+			edit.setEnabled(table.getSelectedRow() >= 0 && Util.PhienDangNhap.coQuyenQuanLy());
+		});
+		view.addActionListener(e -> hienFormChiTiet(table.convertRowIndexToModel(table.getSelectedRow()), false));
+		edit.addActionListener(e -> hienFormChiTiet(table.convertRowIndexToModel(table.getSelectedRow()), true));
+		tieuDe.add(buttons, BorderLayout.EAST);
 
 		taoForm();
 		JScrollPane bangCuon = new JScrollPane(table);
@@ -224,7 +243,7 @@ public class NhanVienPanel extends JPanel {
 		JPanel noiDung = new JPanel(new BorderLayout(0, 9));
 		noiDung.setOpaque(false);
 		noiDung.add(tieuDe, BorderLayout.NORTH);
-		noiDung.add(formCard, BorderLayout.CENTER);
+		
 		khuVuc.add(noiDung, BorderLayout.NORTH);
 		khuVuc.add(bangCuon, BorderLayout.CENTER);
 
@@ -239,7 +258,7 @@ public class NhanVienPanel extends JPanel {
 
 		JPanel fields = new JPanel(new GridLayout(0, 3, 8, 7));
 		fields.setOpaque(false);
-		addField(fields, "Mã NV", ma, "Tự sinh theo năm vào làm khi lưu.", null);
+		addField(fields, "Mã nhân viên", ma, "Khi thêm mới, đây là mã dự kiến theo năm vào làm.", null);
 		addField(fields, "Họ tên", hoTen, "Bắt buộc nhập.", () -> required(hoTen.getText(), "Vui lòng nhập họ tên."));
 		addField(fields, "Ngày sinh", ngaySinh, "Định dạng dd/MM/yyyy; nhân viên từ 18 tuổi.",
 				() -> validateNgaySinh(ngaySinh));
@@ -250,6 +269,7 @@ public class NhanVienPanel extends JPanel {
 				this::validateNgayVaoLam);
 		addField(fields, "Tên tài khoản", username, "Tự sinh theo mã nhân viên khi lưu.", null);
 		addField(fields, "Mật khẩu", password, "Tự sinh theo tên đăng nhập + @123 khi lưu.", null);
+		addField(fields, "Trạng thái", tinhTrang, "Tình trạng làm việc của nhân viên.", null);
 		addField(fields, "Vai trò", vaiTro, "Chọn quyền truy cập của nhân viên.", null);
 
 		JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
@@ -288,13 +308,18 @@ public class NhanVienPanel extends JPanel {
 		group.setLayout(new BoxLayout(group, BoxLayout.Y_AXIS));
 
 		JLabel label = new JLabel(title);
-		label.setFont(new Font("Arial", Font.PLAIN, 12));
+		label.setFont(new Font("Arial", Font.PLAIN, 16));
 		label.setAlignmentX(Component.LEFT_ALIGNMENT);
 		field.setAlignmentX(Component.LEFT_ALIGNMENT);
 		field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 27));
 		JComponent fieldControl = field;
 		if (field == ngaySinh || field == ngayVaoLam) {
-			fieldControl = DatePickerDialog.taoONgay(this, (JTextField) field);
+			fieldControl = DatePickerDialog.taoONgay(formCard, (JTextField) field, () -> {
+				capNhatLoi(field, validator.get());
+				if (field == ngayVaoLam && dangThemMoi) hienMaDuKien();
+			});
+			for (Component child : ((JPanel)fieldControl).getComponents())
+				if (child instanceof JButton) dateControls.add((JButton)child);
 			fieldControl.setAlignmentX(Component.LEFT_ALIGNMENT);
 			fieldControl.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
 		}
@@ -312,40 +337,38 @@ public class NhanVienPanel extends JPanel {
 		group.add(label);
 		group.add(Box.createVerticalStrut(2));
 		group.add(fieldControl);
-		group.add(note);
+		
 		group.add(error);
 		panel.add(group);
 
 		if (validator != null) {
-			note.setText(wrapLabel(hint));
-			JTextField textField = (JTextField) field;
-			textField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-				private void validateNow() {
-					capNhatLoi(field, validator.get());
+			((JTextField) field).getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+				private void validateInput() {
+					if (field.isFocusOwner() && ((JTextField) field).isEditable())
+						capNhatLoi(field, validator.get());
 				}
-
-				public void insertUpdate(javax.swing.event.DocumentEvent e) {
-					validateNow();
-				}
-
-				public void removeUpdate(javax.swing.event.DocumentEvent e) {
-					validateNow();
-				}
-
-				public void changedUpdate(javax.swing.event.DocumentEvent e) {
-					validateNow();
-				}
+				public void insertUpdate(javax.swing.event.DocumentEvent e) { validateInput(); }
+				public void removeUpdate(javax.swing.event.DocumentEvent e) { validateInput(); }
+				public void changedUpdate(javax.swing.event.DocumentEvent e) { validateInput(); }
 			});
 			field.addFocusListener(new java.awt.event.FocusAdapter() {
 				@Override
 				public void focusLost(java.awt.event.FocusEvent e) {
-					capNhatLoi(field, validator.get());
-					if (field == sdt || field == email)
-						kiemTraTrungLap(false);
+					if (!field.isShowing() || !((JTextField)field).isEditable() || e.isTemporary()) return;
+					String message = validator.get();
+					if (message.isEmpty() && (field == sdt || field == email)) {
+						try {
+							boolean duplicate = controller.kiemTraTrung(field == sdt ? sdt.getText().trim() : null,
+									field == email ? email.getText().trim() : null, dangThemMoi ? "" : nhanVienDangSua.getMaNV());
+							if (duplicate) message = "Đã có nhân viên sử dụng thông tin này.";
+						} catch (Exception ex) { message = "Chưa kiểm tra được dữ liệu."; }
+					}
+					capNhatLoi(field, message);
+					if (field == ngayVaoLam && dangThemMoi) hienMaDuKien();
 				}
 			});
 		} else {
-			note.setText(wrapLabel(hint));
+			field.setToolTipText(hint);
 		}
 	}
 
@@ -454,23 +477,21 @@ public class NhanVienPanel extends JPanel {
 		table.setRowHeight(34);
 		table.setFillsViewportHeight(true);
 		table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-		table.setFont(new Font("Arial", Font.PLAIN, 12));
-		table.getTableHeader().setFont(new Font("Arial", Font.BOLD, 12));
-		table.getTableHeader().setBackground(CYAN_HEADER);
+		table.setFont(new Font("Arial", Font.PLAIN, 16));
+		table.getTableHeader().setFont(new Font("Arial", Font.BOLD, 16));
+		table.getTableHeader().setBackground(GiaoDienChung.TABLE_HEADER);
 		table.getTableHeader().setForeground(TEXT);
 		table.setGridColor(new Color(235, 238, 241));
 		table.setShowVerticalLines(false);
-		DefaultTableCellRenderer chiTiet = new DefaultTableCellRenderer();
-		chiTiet.setHorizontalAlignment(SwingConstants.CENTER);
-		chiTiet.setForeground(new Color(45, 95, 220));
-		table.getColumnModel().getColumn(6).setCellRenderer(chiTiet);
+		table.setSelectionBackground(GiaoDienChung.SELECTION);
+		table.setSelectionForeground(Color.BLACK);
 		table.getColumnModel().getColumn(0).setPreferredWidth(80);
 		table.getColumnModel().getColumn(1).setPreferredWidth(150);
 		table.getColumnModel().getColumn(2).setPreferredWidth(100);
 		table.getColumnModel().getColumn(3).setPreferredWidth(90);
 		table.getColumnModel().getColumn(4).setPreferredWidth(95);
 		table.getColumnModel().getColumn(5).setPreferredWidth(85);
-		table.getColumnModel().getColumn(6).setPreferredWidth(60);
+		
 	}
 
 	private void caiDatSuKien() {
@@ -498,9 +519,9 @@ public class NhanVienPanel extends JPanel {
 			@Override
 			public void mouseClicked(java.awt.event.MouseEvent event) {
 				int row = table.rowAtPoint(event.getPoint());
-				int column = table.columnAtPoint(event.getPoint());
-				if (row >= 0 && column == 6)
-					hienFormChiTiet(row);
+				
+				if (row >= 0 && SwingUtilities.isLeftMouseButton(event) && event.getClickCount() == 2)
+					hienFormChiTiet(table.convertRowIndexToModel(row), false);
 			}
 		});
 	}
@@ -537,7 +558,7 @@ public class NhanVienPanel extends JPanel {
 			for (NhanVien nv : danhSachDangHienThi) {
 				TaiKhoan tk = nv.getTaiKhoan();
 				model.addRow(new Object[] { nv.getMaNV(), nv.getHoTen(), tk == null ? "" : tk.getTenDangNhap(),
-						tenVaiTro(tk), nv.getSoDienThoai(), nv.isDangLam() ? "Đang làm" : "Đã nghỉ", "Chi tiết" });
+						tenVaiTro(tk), nv.getSoDienThoai(), nv.isDangLam() ? "Đang làm" : "Đã nghỉ" });
 			}
 			capNhatThongTinLoc(query);
 		} catch (Exception ex) {
@@ -594,7 +615,7 @@ public class NhanVienPanel extends JPanel {
 		thongTinLoc.setText("<html><b>Đang áp dụng:</b> " + values + "</html>");
 	}
 
-	private void taiDanhSach() {
+	void taiDanhSach() {
 		apDungBoLoc();
 	}
 
@@ -605,23 +626,47 @@ public class NhanVienPanel extends JPanel {
 		formTitle.setText("Thêm nhân viên và tài khoản");
 		btnLuu.setVisible(true);
 		btnCapNhat.setVisible(false);
-		formCard.setVisible(true);
-		revalidate();
+		hienMaDuKien();
+		moDialog(true);
 	}
 
-	private void hienFormChiTiet(int row) {
+	private void hienMaDuKien() {
+		if (!validateNgayVaoLam().isEmpty()) { ma.setText(""); return; }
+		try { ma.setText(controller.xemTruocMa(DatePickerDialog.docNgay(ngayVaoLam.getText()))); }
+		catch (Exception ex) { ma.setText(""); baoLoi(ex); }
+	}
+
+	private void moDialog(boolean editable) {
+		for (JTextField field : new JTextField[]{hoTen, ngaySinh, sdt, email, diaChi, ngayVaoLam})
+			field.setEditable(editable);
+		for (JComponent button : dateControls) button.setEnabled(editable);
+		vaiTro.setEnabled(editable);
+		tinhTrang.setEnabled(editable && !dangThemMoi && Util.PhienDangNhap.coQuyenQuanLy());
+		for (JComponent field : loiTheoTruong.keySet()) capNhatLoi(field, "");
+		dialog = new JDialog(SwingUtilities.getWindowAncestor(this), formTitle.getText(), Dialog.ModalityType.APPLICATION_MODAL);
+		dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+		formCard.setVisible(true);
+		dialog.setContentPane(new JScrollPane(formCard));
+		dialog.pack();
+		Rectangle bounds = getGraphicsConfiguration().getBounds();
+		dialog.setSize(Math.min(Math.max(800, dialog.getWidth()), bounds.width - 60),
+				Math.min(dialog.getHeight() + 24, bounds.height - 90));
+		dialog.setLocationRelativeTo(this);
+		dialog.setVisible(true);
+		dialog = null;
+	}
+
+	private void hienFormChiTiet(int row, boolean edit) {
 		if (row < 0 || row >= danhSachDangHienThi.size())
 			return;
 		try {
 			nhanVienDangSua = danhSachDangHienThi.get(row);
 			dangThemMoi = false;
 			napForm(nhanVienDangSua);
-			formTitle.setText("Chi tiết nhân viên và tài khoản");
+			formTitle.setText(edit ? "Sửa nhân viên" : "Thông tin nhân viên");
 			btnLuu.setVisible(false);
-			btnCapNhat.setVisible(true);
-			formCard.setVisible(true);
-			revalidate();
-			repaint();
+			btnCapNhat.setVisible(edit);
+			moDialog(edit);
 		} catch (Exception ex) {
 			baoLoi(ex);
 		}
@@ -631,7 +676,7 @@ public class NhanVienPanel extends JPanel {
 		NhanVien nv = new NhanVien();
 		if (!isNew && nhanVienDangSua != null) {
 			nv.setMaNV(nhanVienDangSua.getMaNV());
-			nv.setDangLam(nhanVienDangSua.isDangLam());
+			nv.setDangLam(tinhTrang.getSelectedIndex() == 0);
 		}
 		nv.setHoTen(hoTen.getText());
 		nv.setNgaySinh(DatePickerDialog.docNgay(ngaySinh.getText()));
@@ -684,7 +729,9 @@ public class NhanVienPanel extends JPanel {
 	}
 
 	private void napForm(NhanVien nv) {
-		ma.setText(nv.getMaNV());
+		tinhTrang.setSelectedIndex(nv.isDangLam() ? 0 : 1);
+        tinhTrang.setEnabled(Util.PhienDangNhap.coQuyenQuanLy());
+        ma.setText(nv.getMaNV());
 		hoTen.setText(nv.getHoTen());
 		ngaySinh.setText(DatePickerDialog.dinhDang(nv.getNgaySinh()));
 		sdt.setText(nv.getSoDienThoai());
@@ -699,7 +746,9 @@ public class NhanVienPanel extends JPanel {
 	}
 
 	private void resetFormFields() {
-		ma.setText("Tự sinh khi lưu");
+		tinhTrang.setSelectedIndex(0);
+        tinhTrang.setEnabled(false);
+        ma.setText("Tự sinh khi lưu");
 		hoTen.setText("");
 		ngaySinh.setText("01/01/2000");
 		sdt.setText("");
@@ -718,6 +767,7 @@ public class NhanVienPanel extends JPanel {
 	}
 
 	private void dongForm() {
+		if (dialog != null) dialog.dispose();
 		xoaForm();
 		revalidate();
 		repaint();

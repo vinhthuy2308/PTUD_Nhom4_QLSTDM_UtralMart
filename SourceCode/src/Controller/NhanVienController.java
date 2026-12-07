@@ -24,6 +24,10 @@ public class NhanVienController {
 		this(nvDAO);
 	}
 
+	public String xemTruocMa(java.time.LocalDate ngay) throws SQLException {
+		return nhanVienDAO.xemTruocMa(ngay);
+	}
+
 	public List<NhanVien> getAll() throws SQLException {
 		return nhanVienDAO.getAll();
 	}
