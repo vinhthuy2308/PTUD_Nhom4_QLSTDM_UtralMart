@@ -30,7 +30,7 @@ public class DoiTraController {
 	 * Báo cáo chỉ quy định rõ 7 ngày cho lỗi kỹ thuật. Thời hạn khách đổi ý để null
 	 * nếu nhóm chưa quy định.
 	 */
-	private Integer soNgayDoiY;
+	private Integer soNgayDoiY = 7;
 	private final java.time.Clock clock;
 
 	public DoiTraController() {
@@ -51,17 +51,32 @@ public class DoiTraController {
 
 	
 
+	public Map<String, List<String>> laySerialGiao(String maPhieu) throws SQLException {
+		return phieuDAO.laySerialGiao(maPhieu);
+	}
+
+	public Map<String, List<String>> laySerialDaTra(String maPhieu) throws SQLException {
+		return phieuDAO.laySerialDaTra(maPhieu);
+	}
+
 	private void capNhatTongTien(PhieuDoiTra phieu) {
         phieu.setPhiDoiTra(); phieu.setTongTienHangTra(); phieu.setTongTienHangNhan();
         phieu.setTienChenhLech(); phieu.setTongTienHoan(); phieu.setTienKhachTraThem();
     }
 
+	public static final String NHAN_TRA_HANG = "Trả hàng hoàn tiền";
+	public static final String NHAN_DOI_HANG = "Đổi hàng";
+
 	public String layLoaiDoiTra(PhieuDoiTra phieu) {
+		return xacDinhHinhThuc(phieu) == HINHTHUCDOITRA.DOI_HANG ? NHAN_DOI_HANG : NHAN_TRA_HANG;
+	}
+
+	private HINHTHUCDOITRA xacDinhHinhThuc(PhieuDoiTra phieu) {
 		for (ChiTietDoiTra chiTiet : phieu.getDanhSachChiTiet()) {
 			if (chiTiet.getHinhThuc() == HINHTHUCDOITRA.DOI_HANG)
-				return "Đổi";
+				return HINHTHUCDOITRA.DOI_HANG;
 		}
-		return "Trả";
+		return HINHTHUCDOITRA.TRA_HANG;
 	}
 
 	public String layTenSanPham(PhieuDoiTra phieu) {
@@ -163,7 +178,7 @@ public class DoiTraController {
 	// ================= XEM TRƯỚC PHIẾU =================
 
 	/*
-	 * loiKyThuat = true: Đổi cùng sản phẩm, cùng số lượng, miễn phí trong 7 ngày.
+	 * loiKyThuat = true: Hoàn hoặc đổi miễn phí trong 7 ngày.
 	 *
 	 * loiKyThuat = false: Khách đổi ý, phí 10% giá trị hàng trả.
 	 *
@@ -247,16 +262,9 @@ public class DoiTraController {
 			throw new IllegalArgumentException("Cần có ít nhất một sản phẩm khách trả.");
 		}
 
-		long tongTra = soLuongTra.values().stream().mapToLong(Integer::longValue).sum();
-
-		long tongNhan = soLuongNhan.values().stream().mapToLong(Integer::longValue).sum();
-
-		if (tongNhan > 0 && tongNhan != tongTra) {
-			throw new IllegalArgumentException("Số lượng hàng thay thế phải bằng " + "số lượng hàng trả.");
-		}
-
-		if (loiKyThuat && !soLuongTra.equals(soLuongNhan)) {
-			throw new IllegalArgumentException("Lỗi kỹ thuật: phải đổi cùng mã sản phẩm " + "và cùng số lượng.");
+		boolean doiCungMau = !soLuongNhan.isEmpty();
+		if (doiCungMau && (!loiKyThuat || !soLuongTra.equals(soLuongNhan))) {
+			throw new IllegalArgumentException("Chỉ đổi cùng mã và cùng số lượng cho hàng lỗi kỹ thuật.");
 		}
 
 		Map<String, Integer> daTra = laySoLuongDaTra(hoaDonGoc.getMaHD());
@@ -288,7 +296,7 @@ public class DoiTraController {
 			if (sanPham == null)
 				throw new IllegalArgumentException("Không tìm thấy sản phẩm " + maSP);
 						BigDecimal donGia;
-			if (dong.getHinhThuc() == HINHTHUCDOITRA.TRA_HANG || loiKyThuat) {
+			if (dong.getHinhThuc() == HINHTHUCDOITRA.TRA_HANG || doiCungMau) {
 				donGia = chiTietGoc.get(maSP).tinhDonGiaThucTra();
 			} else {
 				donGia = sanPham.tinhGiaBan();
@@ -297,7 +305,7 @@ public class DoiTraController {
 					&& (!sanPham.isTrangThaiSanPham() || sanPham.getSoLuongTon() < dong.getSoLuong()))
 				throw new IllegalArgumentException("Không đủ hàng đang bán để đổi " + maSP);
 			ChiTietDoiTra ct = new ChiTietDoiTra(dong.getSoLuong(), donGia, sanPham, dong.getHinhThuc());
-			if (dong.getHinhThuc() == HINHTHUCDOITRA.TRA_HANG || loiKyThuat)
+			if (dong.getHinhThuc() == HINHTHUCDOITRA.TRA_HANG || doiCungMau)
                 ct.setCanCuTraHang(chiTietGoc.get(maSP), daTra.getOrDefault(maSP, 0),
                         tienDaTra.getOrDefault(maSP, BigDecimal.ZERO));
             ct.setThanhTien();
@@ -341,7 +349,11 @@ public class DoiTraController {
 	}
 
 	public List<PhieuDoiTra> timKiem(String tuKhoa, LocalDate tuNgay, LocalDate denNgay) throws SQLException {
+		return timKiem(tuKhoa, tuNgay, denNgay, null);
+	}
 
+	public List<PhieuDoiTra> timKiem(String tuKhoa, LocalDate tuNgay, LocalDate denNgay,
+			HINHTHUCDOITRA hinhThuc) throws SQLException {
 		if (tuNgay != null && denNgay != null && tuNgay.isAfter(denNgay)) {
 
 			throw new IllegalArgumentException("Từ ngày phải trước hoặc bằng đến ngày.");
@@ -355,6 +367,9 @@ public class DoiTraController {
 		Map<String, String> soDienThoaiTheoKhach = new HashMap<>();
 
 		for (PhieuDoiTra phieu : layDanhSach()) {
+			if (hinhThuc != null && xacDinhHinhThuc(phieu) != hinhThuc) {
+				continue;
+			}
 			LocalDate ngay = phieu.getNgayLap().toLocalDate();
 
 			if (tuNgay != null && ngay.isBefore(tuNgay)) {
@@ -404,7 +419,7 @@ public class DoiTraController {
 
 		if (loiKyThuat && now.isAfter(hoaDon.getNgayLap().plusDays(7))) {
 
-			throw new IllegalArgumentException("Đổi miễn phí do lỗi kỹ thuật " + "chỉ áp dụng trong 7 ngày đầu.");
+			throw new IllegalArgumentException("Đổi trả miễn phí do lỗi kỹ thuật " + "chỉ áp dụng trong 7 ngày đầu.");
 		}
 
 		if (!loiKyThuat && soNgayDoiY != null && now.isAfter(hoaDon.getNgayLap().plusDays(soNgayDoiY))) {
@@ -515,13 +530,19 @@ public class DoiTraController {
 	 */
 	public PhieuDoiTra luuPhieuDaXem(HoaDon hd, NhanVien nv, String lyDo, boolean loiKyThuat, List<ChiTietDoiTra> dong,
 			Map<String, List<String>> serialTheoSanPham, PhieuDoiTra daXem) throws SQLException {
+		return luuPhieuDaXem(hd, nv, lyDo, loiKyThuat, dong, serialTheoSanPham, Map.of(), daXem);
+	}
+
+	public PhieuDoiTra luuPhieuDaXem(HoaDon hd, NhanVien nv, String lyDo, boolean loiKyThuat, List<ChiTietDoiTra> dong,
+			Map<String, List<String>> serialTheoSanPham, Map<String, List<String>> serialGiao,
+			PhieuDoiTra daXem) throws SQLException {
 		PhieuDoiTra moi = xemTruoc(hd, nv, lyDo, loiKyThuat, dong, serialTheoSanPham);
 		if (daXem == null || moi.isLoiKyThuat() != daXem.isLoiKyThuat()
 				|| moi.getPhiDoiTra().compareTo(daXem.getPhiDoiTra()) != 0
 				|| !chuKyTien(moi).equals(chuKyTien(daXem))) {
 			throw new IllegalArgumentException("Dữ liệu đã thay đổi sau khi xem trước. Hãy xem trước và xác nhận lại.");
 		}
-		return phieuDAO.them(moi, serialTheoSanPham);
+		return phieuDAO.them(moi, serialTheoSanPham, serialGiao);
 	}
 
 	private Map<String, String> chuKyTien(PhieuDoiTra p) {

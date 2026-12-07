@@ -6,13 +6,13 @@ public class ChiTietDoiTra {
 
 	private int soLuong;
 	private BigDecimal donGia;
-	// Controller xác định giá trị dòng trước khi xem trước hoặc lưu.
 	private BigDecimal thanhTien;
+	private BigDecimal thanhTienDaLuu;
 	// Căn cứ trả hàng: dữ liệu gốc và lịch sử các lần trả trước, không phải kết quả
 	// nhập tay.
 	private ChiTietHoaDon chiTietGoc;
 	private int soLuongDaTra;
-	private BigDecimal tienDaTra = BigDecimal.ZERO;
+	private BigDecimal tienDaTra;
 	private SanPham sanPham;
 	private HINHTHUCDOITRA hinhThuc;
 	private PhieuDoiTra phieuDoiTra;
@@ -20,12 +20,14 @@ public class ChiTietDoiTra {
 	// ================= CONSTRUCTOR =================
 
 	public ChiTietDoiTra() {
+		this.tienDaTra = BigDecimal.ZERO;
 		this.soLuong = 1;
 		this.donGia = BigDecimal.ZERO;
 		this.hinhThuc = HINHTHUCDOITRA.TRA_HANG;
 	}
 
 	public ChiTietDoiTra(int soLuong, BigDecimal donGia, SanPham sanPham, HINHTHUCDOITRA hinhThuc) {
+		this();
 
 		setSoLuong(soLuong);
 		setDonGia(donGia);
@@ -35,6 +37,7 @@ public class ChiTietDoiTra {
 
 	// Sao chép dòng chi tiết, chưa gắn vào phiếu.
 	public ChiTietDoiTra(ChiTietDoiTra chiTiet) {
+		this();
 		if (chiTiet == null) {
 			throw new IllegalArgumentException("Chi tiết cần sao chép không được null.");
 		}
@@ -46,6 +49,7 @@ public class ChiTietDoiTra {
 		this.chiTietGoc = chiTiet.chiTietGoc;
 		this.soLuongDaTra = chiTiet.soLuongDaTra;
 		this.tienDaTra = chiTiet.tienDaTra;
+		this.thanhTienDaLuu = chiTiet.thanhTienDaLuu;
 	}
 
 	// ================= GETTER =================
@@ -147,7 +151,13 @@ public class ChiTietDoiTra {
 		this.tienDaTra = tienDaTra;
 	}
 
+	public void khoiPhucThanhTienDaLuu(BigDecimal giaTri) {
+		thanhTienDaLuu = java.util.Objects.requireNonNull(giaTri);
+	}
+
 	public BigDecimal tinhThanhTien() {
+		if (thanhTienDaLuu != null)
+			return thanhTienDaLuu;
 		if (chiTietGoc == null)
 			return donGia.multiply(BigDecimal.valueOf(soLuong)).setScale(2, java.math.RoundingMode.HALF_UP);
 		return tinhTienTraLanNay(chiTietGoc.tinhTienThucTra(), chiTietGoc.getSoLuong(), soLuongDaTra, tienDaTra,

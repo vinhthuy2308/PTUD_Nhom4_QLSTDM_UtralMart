@@ -16,19 +16,26 @@ public class PhieuDoiTra {
 	private NhanVien nhanVienLap;
 
 	private BigDecimal phiDoiTra;
-    private BigDecimal tyLePhiDoiTra = BigDecimal.TEN;
+    private BigDecimal tyLePhiDoiTra;
 	private boolean loiKyThuat;
-	private BigDecimal tongTienHangTra = BigDecimal.ZERO;
-	private BigDecimal tongTienHangNhan = BigDecimal.ZERO;
-	private BigDecimal tienChenhLech = BigDecimal.ZERO;
-	private BigDecimal tongTienHoan = BigDecimal.ZERO;
-	private BigDecimal tienKhachTraThem = BigDecimal.ZERO;
+	private BigDecimal tongTienHangTra;
+	private BigDecimal tongTienHangNhan;
+	private BigDecimal tienChenhLech;
+	private BigDecimal tongTienHoan;
+	private BigDecimal tienKhachTraThem;
 
-	private final List<ChiTietDoiTra> danhSachChiTiet = new ArrayList<>();
+	private final List<ChiTietDoiTra> danhSachChiTiet;
 
 	// ================= CONSTRUCTOR =================
 
 	public PhieuDoiTra() {
+		this.tyLePhiDoiTra = BigDecimal.TEN;
+		this.tongTienHangTra = BigDecimal.ZERO;
+		this.tongTienHangNhan = BigDecimal.ZERO;
+		this.tienChenhLech = BigDecimal.ZERO;
+		this.tongTienHoan = BigDecimal.ZERO;
+		this.tienKhachTraThem = BigDecimal.ZERO;
+		this.danhSachChiTiet = new ArrayList<>();
 		this.ngayLap = LocalDateTime.now();
 		this.phiDoiTra = BigDecimal.ZERO;
 	}
@@ -197,7 +204,6 @@ public class PhieuDoiTra {
 		chiTiet.boGanPhieuDoiTra(this);
 	}
 
-	// Các kết quả được Controller tính và gán.
 	public BigDecimal getTongTienHangTra() {
 		setTongTienHangTra();
 		return tongTienHangTra;
