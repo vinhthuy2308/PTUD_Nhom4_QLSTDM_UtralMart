@@ -47,6 +47,9 @@ public class TrangChuPanel extends JPanel {
 	private final Consumer<String> moChiTietHoaDon;
 	private final Consumer<String> timSanPham;
 	private final Controller.ThongKeController controller;
+	private final boolean theoNhanVien;
+	private final Runnable thaoTacPhu;
+	private final Runnable taoPhieu;
 
 	public TrangChuPanel() {
 		this(() -> {
@@ -65,8 +68,22 @@ public class TrangChuPanel extends JPanel {
 
 	TrangChuPanel(Runnable moLapHoaDonNhanh, Runnable moBaoCaoHomNay, Runnable moHoaDonHomNay,
 			Consumer<String> moChiTietHoaDon, Consumer<String> timSanPham, Controller.ThongKeController controller) {
-		this.moLapHoaDonNhanh = moLapHoaDonNhanh == null ? () -> {
-		} : moLapHoaDonNhanh;
+		this(moLapHoaDonNhanh, moBaoCaoHomNay, moHoaDonHomNay, moChiTietHoaDon, timSanPham, controller,
+				false, null, null);
+	}
+
+	TrangChuPanel(Runnable moLapHoaDonNhanh, Runnable thaoTacPhu, Runnable taoPhieu) {
+		this(moLapHoaDonNhanh, null, null, null, null, new Controller.ThongKeController(),
+				true, thaoTacPhu, taoPhieu);
+	}
+
+	private TrangChuPanel(Runnable moLapHoaDonNhanh, Runnable moBaoCaoHomNay, Runnable moHoaDonHomNay,
+			Consumer<String> moChiTietHoaDon, Consumer<String> timSanPham, Controller.ThongKeController controller,
+			boolean theoNhanVien, Runnable thaoTacPhu, Runnable taoPhieu) {
+		this.moLapHoaDonNhanh = moLapHoaDonNhanh;
+		this.theoNhanVien = theoNhanVien;
+		this.thaoTacPhu = thaoTacPhu;
+		this.taoPhieu = taoPhieu;
 		this.moBaoCaoHomNay = moBaoCaoHomNay;
 		this.moHoaDonHomNay = moHoaDonHomNay;
 		this.moChiTietHoaDon = moChiTietHoaDon;
@@ -111,7 +128,12 @@ public class TrangChuPanel extends JPanel {
 		lamMoi.setFont(new Font("Arial", Font.PLAIN, 12));
 		lamMoi.setFocusPainted(false);
 		lamMoi.addActionListener(e -> taiDuLieu());
-		JButton lapNhanh = new JButton("Tạo hóa đơn", GiaoDienChung.iconDauCong(20));
+		JButton lapNhanh = new JButton("Tạo hóa đơn", GiaoDienChung.iconDauCong(20)) {
+			@Override public Dimension getPreferredSize() {
+				Dimension tuNhien = super.getPreferredSize();
+				return new Dimension(Math.max(180, tuNhien.width), Math.max(44, tuNhien.height));
+			}
+		};
 		lapNhanh.setIconTextGap(9);
 		lapNhanh.setFont(new Font("Arial", Font.BOLD, 15));
 		lapNhanh.setForeground(Color.BLACK);
@@ -121,15 +143,24 @@ public class TrangChuPanel extends JPanel {
 		lapNhanh.setContentAreaFilled(true);
 		lapNhanh.setBorder(BorderFactory.createCompoundBorder(
 				BorderFactory.createLineBorder(new Color(196, 151, 20), 2), new EmptyBorder(9, 16, 9, 16)));
-		lapNhanh.setPreferredSize(new Dimension(180, 44));
 		lapNhanh.setFocusPainted(false);
 		lapNhanh.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		lapNhanh.setToolTipText("Bắt đầu lập hóa đơn mới");
-		lapNhanh.addActionListener(e -> moLapHoaDonNhanh.run());
+		Runnable taoMoi = taoPhieu == null ? moLapHoaDonNhanh : taoPhieu;
+		if (taoPhieu != null) {
+			lapNhanh.setText("Tạo phiếu đổi trả");
+			lapNhanh.setToolTipText("Mở màn hình tạo phiếu đổi trả");
+		}
+		if (taoMoi != null) lapNhanh.addActionListener(e -> taoMoi.run());
 		JPanel phai = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
 		phai.setOpaque(false);
 		phai.add(ngay);
-		phai.add(lapNhanh);
+		if (taoMoi != null) phai.add(lapNhanh);
+		if (thaoTacPhu != null) {
+			JButton nutPhu = new JButton(taoPhieu == null ? "Mở hóa đơn tạm" : "Tra cứu khách hàng");
+			nutPhu.addActionListener(e -> thaoTacPhu.run());
+			phai.add(nutPhu);
+		}
 		phai.add(lamMoi);
 		p.add(tieuDe, BorderLayout.WEST);
 		p.add(phai, BorderLayout.EAST);
@@ -185,9 +216,13 @@ public class TrangChuPanel extends JPanel {
 	private JPanel taoKhuVucChiTiet() {
 		JPanel p = new JPanel(new GridLayout(1, 3, 12, 0));
 		p.setOpaque(false);
-		p.add(taoTheDanhSach("5 hóa đơn mới nhất hôm nay", danhSachDon));
+		String tieuDe = "5 hóa đơn mới nhất hôm nay";
+		if (theoNhanVien)
+			tieuDe = taoPhieu == null ? "5 hóa đơn của bạn mới nhất hôm nay"
+					: "5 phiếu đổi trả của bạn mới nhất hôm nay";
+		p.add(taoTheDanhSach(tieuDe, danhSachDon));
 		p.add(taoTheDanhSach("Cảnh báo tồn kho", danhSachTon));
-		p.add(taoTheDanhSach("Sản phẩm bán chạy tháng này", danhSachTop));
+		p.add(taoTheDanhSach("Top 5 sản phẩm bán chạy tháng này", danhSachTop));
 		return p;
 	}
 
@@ -205,7 +240,8 @@ public class TrangChuPanel extends JPanel {
 		return the;
 	}
 
-	private void taiDuLieu() {
+	void taiDuLieu() {
+		if (theoNhanVien) taiHoatDongNhanVien();
 		new SwingWorker<Controller.ThongKeController.TrangChuDuLieu, Void>() {
 			@Override
 			protected Controller.ThongKeController.TrangChuDuLieu doInBackground() throws Exception {
@@ -220,7 +256,7 @@ public class TrangChuPanel extends JPanel {
 					donMoi.setText(String.valueOf(duLieu.soDon));
 					sanPhamBan.setText(String.valueOf(duLieu.soSanPhamBan));
 					canhBaoTon.setText(String.valueOf(duLieu.sanPhamSapHet.size()));
-					hienDanhSach(danhSachDon, duLieu.donHang, false);
+					if (!theoNhanVien) hienDanhSach(danhSachDon, duLieu.donHang, false);
 					hienDanhSach(danhSachTon, duLieu.sanPhamSapHet, true);
 					hienDanhSach(danhSachTop, duLieu.sanPhamBanChay, false);
 				} catch (Exception ex) {
@@ -228,7 +264,7 @@ public class TrangChuPanel extends JPanel {
 					donMoi.setText("—");
 					sanPhamBan.setText("—");
 					canhBaoTon.setText("—");
-					hienDanhSach(danhSachDon, List.of("Không tải được đơn hàng"), false);
+					if (!theoNhanVien) hienDanhSach(danhSachDon, List.of("Không tải được đơn hàng"), false);
 					hienDanhSach(danhSachTon, List.of("Không tải được tồn kho"), true);
 					hienDanhSach(danhSachTop, List.of("Không tải được sản phẩm"), false);
 				}
@@ -236,6 +272,42 @@ public class TrangChuPanel extends JPanel {
 				repaint();
 			}
 		}.execute();
+	}
+
+	private SwingWorker<List<DAO.TrangChuNhanVienDAO.Dong>, Void> hoatDongWorker;
+
+	private void taiHoatDongNhanVien() {
+		if (hoatDongWorker != null) hoatDongWorker.cancel(true);
+		var nhanVien = Util.PhienDangNhap.getNhanVien();
+		if (nhanVien == null) return;
+		hoatDongWorker = new SwingWorker<>() {
+			@Override protected List<DAO.TrangChuNhanVienDAO.Dong> doInBackground() throws Exception {
+				return new DAO.TrangChuNhanVienDAO().layNamDongGanNhat(nhanVien.getMaNV(), taoPhieu == null);
+			}
+			@Override protected void done() {
+				if (isCancelled() || hoatDongWorker != this || Util.PhienDangNhap.getNhanVien() != nhanVien) return;
+				danhSachDon.removeAll();
+				try {
+					var rows = get();
+					var fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+					if (rows.isEmpty()) danhSachDon.add(new JLabel(taoPhieu == null
+							? "Hôm nay bạn chưa lập hóa đơn." : "Hôm nay bạn chưa lập phiếu đổi trả."));
+					for (var row : rows) {
+						JLabel label = new JLabel("<html><b>" + anToan(row.ma()) + "</b><br>"
+								+ row.ngay().format(fmt) + " · " + anToan(row.lienQuan()) + "</html>");
+						label.setBorder(new EmptyBorder(8, 9, 8, 9));
+						danhSachDon.add(label);
+					}
+				} catch (InterruptedException ex) {
+					Thread.currentThread().interrupt();
+				} catch (java.util.concurrent.ExecutionException ex) {
+					danhSachDon.add(new JLabel("Không tải được hoạt động gần đây."));
+				}
+				danhSachDon.revalidate();
+				danhSachDon.repaint();
+			}
+		};
+		hoatDongWorker.execute();
 	}
 
 	private void hienDanhSach(JPanel noiNhan, List<?> cacDong, boolean tonKho) {
