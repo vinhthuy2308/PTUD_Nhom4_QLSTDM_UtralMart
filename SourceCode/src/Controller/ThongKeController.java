@@ -93,7 +93,7 @@ public class ThongKeController {
 
 	public List<SanPhamBanChay> topSanPham(LocalDate tuNgay, LocalDate denNgay) throws SQLException {
 		kiemTraKhoangNgay(tuNgay, denNgay);
-		return thongKeDAO.topSanPham(Date.valueOf(tuNgay), Date.valueOf(denNgay), 10);
+		return thongKeDAO.topSanPham(Date.valueOf(tuNgay), Date.valueOf(denNgay), 5);
 	}
 
 	/** Lấy chuỗi doanh thu theo từng ngày hoặc theo tháng. */

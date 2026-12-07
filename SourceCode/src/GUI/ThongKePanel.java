@@ -191,7 +191,13 @@ public class ThongKePanel extends JPanel {
         JLabel nhan = new JLabel(tieuDe + ":");
         nhan.setForeground(INK);
         dong.add(nhan);
-        dong.add(DatePickerDialog.taoONgay(this, truong, this::taiBaoCao, true));
+        DatePickerDialog.tuChenGachNgay(truong);
+        dong.add(DatePickerDialog.taoONgay(this, truong, this::taiBaoCao, true, date -> {
+            boolean laTuNgay = truong == tuNgay;
+            LocalDate moc = DatePickerDialog.mocNgayLoc(laTuNgay ? denNgay : tuNgay);
+            return !date.isAfter(LocalDate.now()) &&
+                    (moc == null || (laTuNgay ? !date.isAfter(moc) : !date.isBefore(moc)));
+        }));
         truong.setToolTipText("Định dạng dd/MM/yyyy");
         nhom.add(dong);
         nhom.add(loi);
@@ -208,19 +214,19 @@ public class ThongKePanel extends JPanel {
 
     /** Kiểm tra định dạng, ngày bắt đầu tương lai và thứ tự của hai mốc ngày. */
     private boolean kiemTraKhoangNgay() {
-        String loiBatDau = kiemTraDinhDangNgay(tuNgay.getText());
-        String loiKetThuc = kiemTraDinhDangNgay(denNgay.getText());
-        LocalDate ngayBatDau = docNgay(tuNgay.getText());
-        LocalDate ngayKetThuc = docNgay(denNgay.getText());
+        String loiBatDau = kiemTraDinhDangNgay(tuNgay, "Từ ngày");
+        String loiKetThuc = kiemTraDinhDangNgay(denNgay, "Đến ngày");
+        LocalDate ngayBatDau = DatePickerDialog.mocNgayLoc(tuNgay);
+        LocalDate ngayKetThuc = DatePickerDialog.mocNgayLoc(denNgay);
 
         if (ngayBatDau != null && ngayBatDau.isAfter(LocalDate.now())) {
-            loiBatDau = "Ngày bắt đầu không được ở tương lai.";
+            loiBatDau = "Từ ngày không được sau hôm nay.";
         }
         if (ngayKetThuc != null && ngayKetThuc.isAfter(LocalDate.now())) {
-            loiKetThuc = "Ngày kết thúc không được ở tương lai.";
+            loiKetThuc = "Đến ngày không được sau hôm nay.";
         }
-        if (ngayBatDau != null && ngayKetThuc != null && ngayKetThuc.isBefore(ngayBatDau)) {
-            loiKetThuc = "Ngày kết thúc phải từ ngày bắt đầu trở đi.";
+        if (loiBatDau.isEmpty() && loiKetThuc.isEmpty() && ngayKetThuc.isBefore(ngayBatDau)) {
+            loiKetThuc = "Đến ngày phải bằng hoặc sau Từ ngày.";
         }
 
         capNhatLoiNgay(tuNgay, loiTuNgay, loiBatDau);
@@ -228,13 +234,19 @@ public class ThongKePanel extends JPanel {
         return loiBatDau.isEmpty() && loiKetThuc.isEmpty();
     }
 
-    private String kiemTraDinhDangNgay(String giaTri) {
-        return docNgay(giaTri) == null ? "Nhập ngày theo dạng dd/MM/yyyy." : "";
+    private String kiemTraDinhDangNgay(JTextField oNgay, String ten) {
+        if (oNgay.getText().isBlank()) return "Vui lòng nhập " + ten + ".";
+        try {
+            DatePickerDialog.docNgayLoc(oNgay.getText(), ten);
+            return "";
+        } catch (IllegalArgumentException ex) {
+            return ex.getMessage();
+        }
     }
 
-    private LocalDate docNgay(String giaTri) {
-        try { return DatePickerDialog.docNgay(giaTri); }
-        catch (Exception ignored) { return null; }
+    private LocalDate chuanHoaNgay(JTextField oNgay, String ten) {
+        return DatePickerDialog.chuanHoaNgayLoc(oNgay, ten, thongBao ->
+                JOptionPane.showMessageDialog(this, thongBao, "Đã điều chỉnh ngày", JOptionPane.INFORMATION_MESSAGE));
     }
 
     private void capNhatLoiNgay() {
@@ -289,11 +301,24 @@ public class ThongKePanel extends JPanel {
     }
 
     private JPanel taoBieuDo() {
-        JPanel hang = new JPanel(new GridLayout(1, 2, 10, 0));
+        JPanel hang = new JPanel(new GridLayout(1, 2, 10, 10)) {
+            private boolean xepDoc() { return getWidth()>0 && getWidth()<850; }
+            @Override public void doLayout() {
+                GridLayout layout = (GridLayout)getLayout();
+                layout.setRows(xepDoc()?2:1);
+                layout.setColumns(xepDoc()?1:2);
+                super.doLayout();
+            }
+            @Override public Dimension getPreferredSize() {
+                int cao=Math.max(bieuDoDoanhThu.getPreferredSize().height,bieuDoDanhMuc.getPreferredSize().height)+46;
+                return new Dimension(400,xepDoc()?cao*2+10:cao);
+            }
+            @Override public Dimension getMaximumSize() { return new Dimension(Integer.MAX_VALUE,getPreferredSize().height); }
+        };
+        hang.addComponentListener(new java.awt.event.ComponentAdapter() {
+            public void componentResized(java.awt.event.ComponentEvent e) { hang.revalidate(); }
+        });
         hang.setOpaque(false);
-        // Chiều rộng theo khung hiện tại để biểu đồ không tràn khỏi cửa sổ.
-        hang.setPreferredSize(new Dimension(0, 320));
-        hang.setMaximumSize(new Dimension(Integer.MAX_VALUE, 320));
         hang.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         Border chartBorder = BorderFactory.createCompoundBorder(
@@ -319,13 +344,24 @@ public class ThongKePanel extends JPanel {
         khung.setMaximumSize(new Dimension(Integer.MAX_VALUE, 190));
         khung.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel tieuDe = new JLabel("Top sản phẩm bán chạy");
+        JLabel tieuDe = new JLabel("Top 5 sản phẩm bán chạy");
         tieuDe.setFont(new Font("Arial", Font.BOLD, 14));
         tieuDe.setForeground(INK);
         khung.add(tieuDe, BorderLayout.NORTH);
 
         JTable bang = new JTable(model);
         bang.setRowHeight(27);
+        Runnable canCot = () -> {
+            FontMetrics fm = bang.getFontMetrics(bang.getFont());
+            for (int col=0; col<bang.getColumnCount(); col++) {
+                int w=fm.stringWidth(bang.getColumnName(col))+24;
+                for (int row=0;row<bang.getRowCount();row++)
+                    w=Math.max(w,fm.stringWidth(String.valueOf(bang.getValueAt(row,col)))+24);
+                bang.getColumnModel().getColumn(col).setPreferredWidth(w);
+            }
+        };
+        model.addTableModelListener(e -> javax.swing.SwingUtilities.invokeLater(canCot));
+        canCot.run();
         bang.setShowVerticalLines(false);
         bang.getTableHeader().setBackground(new Color(241, 245, 248));
         khung.add(new JScrollPane(bang), BorderLayout.CENTER);
@@ -341,11 +377,11 @@ public class ThongKePanel extends JPanel {
     }
 
     /** Tải thẻ tổng quan, hai biểu đồ và danh sách sản phẩm theo ngày đang chọn. */
-    private void taiBaoCao() {
+    void taiBaoCao() {
         if (!kiemTraKhoangNgay()) return;
         try {
-            LocalDate batDau = DatePickerDialog.docNgay(tuNgay.getText());
-            LocalDate ketThuc = DatePickerDialog.docNgay(denNgay.getText());
+            LocalDate batDau = chuanHoaNgay(tuNgay, "Từ ngày");
+            LocalDate ketThuc = chuanHoaNgay(denNgay, "Đến ngày");
             boolean theoThang = kyTheoThang.isSelected();
 
             ThongKeTongQuan tongQuan = controller.thongKe(batDau, ketThuc);
@@ -393,8 +429,8 @@ public class ThongKePanel extends JPanel {
         if (chonTep.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
 
         try {
-            LocalDate batDau = DatePickerDialog.docNgay(tuNgay.getText());
-            LocalDate ketThuc = DatePickerDialog.docNgay(denNgay.getText());
+            LocalDate batDau = chuanHoaNgay(tuNgay, "Từ ngày");
+            LocalDate ketThuc = chuanHoaNgay(denNgay, "Đến ngày");
             controller.xuatCSV(Paths.get(chonTep.getSelectedFile().getAbsolutePath()), batDau, ketThuc);
             JOptionPane.showMessageDialog(this, "Đã xuất báo cáo.");
         } catch (Exception ex) {
@@ -452,7 +488,7 @@ public class ThongKePanel extends JPanel {
 
         private int rongMoiCot() {
             FontMetrics fm = getFontMetrics(getFont().deriveFont(Font.BOLD));
-            int rong = 115;
+            int rong = fm.stringWidth("100,0%") + 24;
             for (BigDecimal soTien : doanhThuTheoNgay.values()) {
                 rong = Math.max(rong, fm.stringWidth(tien(soTien)) + 22);
             }
