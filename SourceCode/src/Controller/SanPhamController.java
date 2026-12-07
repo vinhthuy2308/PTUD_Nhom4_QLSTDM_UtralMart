@@ -65,6 +65,13 @@ public class SanPhamController {
 		return thueDAO.ganThueChoDanhMuc(maDM, maThue);
 	}
 
+	public List<String[]> getNhaCungCap(String maHienTai) throws SQLException {
+		return new NhaCungCapDAO().getAll().stream()
+				.filter(n -> n.isDangHopTac() || n.getMaNCC().equals(maHienTai))
+				.map(n -> new String[]{n.getMaNCC(), n.getTenNCC() + (n.isDangHopTac() ? "" : " (Ngừng hợp tác)")})
+				.toList();
+	}
+
 	public List<String[]> getNhaCungCap() throws SQLException {
 		return dao.getNhaCungCap();
 	}

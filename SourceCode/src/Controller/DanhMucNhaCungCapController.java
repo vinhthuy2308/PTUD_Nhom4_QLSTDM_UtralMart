@@ -32,17 +32,24 @@ public class DanhMucNhaCungCapController {
 		return thueDAO.getAll();
 	}
 
-	public void luuDanhMuc(boolean sua, String ma, String ten, String loiNhuan, String moTa, Thue thue)
+	public String taoMaDanhMuc() throws SQLException {
+		kiemTraQuyen();
+		return danhMucDAO.xemTruocMa();
+	}
+
+	public String luuDanhMuc(boolean sua, String ma, String ten, String loiNhuan, String moTa, Thue thue)
 			throws SQLException {
 		kiemTraQuyen();
 		BigDecimal tyLe = docTyLeLoiNhuan(loiNhuan);
 		if (thue == null || thue.getMaThue() == null || thue.getPhanTram() == null) {
 			throw new IllegalArgumentException("Chọn mức thuế của danh mục.");
 		}
-		DanhMucSanPham danhMuc = new DanhMucSanPham(kiemTraMa(ma), kiemTraDoDai(ten, "Tên danh mục", 100, true), tyLe,
+		DanhMucSanPham danhMuc = new DanhMucSanPham(sua ? kiemTraMa(ma) : null, kiemTraDoDai(ten, "Tên danh mục", 100, true), tyLe,
 				kiemTraDoDai(moTa, "Mô tả", 255, false), thue);
 		try {
-			kiemTraKetQua(sua ? danhMucDAO.capNhat(danhMuc) : danhMucDAO.them(danhMuc));
+			if (!sua) return danhMucDAO.themTuDong(danhMuc);
+			kiemTraKetQua(danhMucDAO.capNhat(danhMuc));
+			return danhMuc.getMaDM();
 		} catch (SQLException ex) {
 			throw doiLoiTrungMa(ex);
 		}
@@ -53,7 +60,7 @@ public class DanhMucNhaCungCapController {
 		return nhaCungCapDAO.taoMaMoi();
 	}
 
-	public NhaCungCap luuNhaCungCap(boolean sua, String ma, String ten, String dienThoai, String diaChi)
+	public NhaCungCap luuNhaCungCap(boolean sua, String ma, String ten, String dienThoai, String diaChi, boolean dangHopTac)
 			throws SQLException {
 		kiemTraQuyen();
 		String sdt = kiemTraDoDai(dienThoai, "Số điện thoại", 20, false);
@@ -64,6 +71,7 @@ public class DanhMucNhaCungCapController {
 				sdt, kiemTraDoDai(diaChi, "Địa chỉ", 255, false));
 		try {
 			if (sua) {
+				ncc.setDangHopTac(dangHopTac);
 				kiemTraKetQua(nhaCungCapDAO.capNhat(ncc));
 				return ncc;
 			}

@@ -60,9 +60,12 @@ public class NhaCungCapDAO {
 		try (Connection con = Connect.moKetNoiMoi();
 				Statement s = con.createStatement();
 				ResultSet r = s
-						.executeQuery("SELECT maNCC,tenNCC,soDienThoai,diaChi FROM NhaCungCap ORDER BY tenNCC")) {
-			while (r.next())
-				a.add(new NhaCungCap(r.getString(1), r.getString(2), r.getString(3), r.getString(4)));
+						.executeQuery("SELECT maNCC,tenNCC,soDienThoai,diaChi,dangHopTac FROM NhaCungCap ORDER BY tenNCC")) {
+			while (r.next()) {
+				NhaCungCap n = new NhaCungCap(r.getString(1), r.getString(2), r.getString(3), r.getString(4));
+				n.setDangHopTac(r.getBoolean("dangHopTac"));
+				a.add(n);
+			}
 		}
 
 		return a;
@@ -90,12 +93,13 @@ public class NhaCungCapDAO {
 	}
 
 	public boolean capNhat(NhaCungCap n) throws SQLException {
-		String sql = "UPDATE dbo.NhaCungCap SET tenNCC=?, soDienThoai=?, diaChi=? WHERE maNCC=?";
+		String sql = "UPDATE dbo.NhaCungCap SET tenNCC=?, soDienThoai=?, diaChi=?, dangHopTac=? WHERE maNCC=?";
 		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setNString(1, n.getTenNCC());
 			ps.setString(2, n.getSoDienThoai());
 			ps.setNString(3, n.getDiaChi());
-			ps.setString(4, n.getMaNCC());
+			ps.setBoolean(4, n.isDangHopTac());
+			ps.setString(5, n.getMaNCC());
 			return ps.executeUpdate() == 1;
 		}
 	}

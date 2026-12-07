@@ -40,12 +40,49 @@ public class DanhMucSanPhamDAO {
 		}
 	}
 
+	public String xemTruocMa() throws SQLException {
+		try (Connection con = Connect.moKetNoiMoi()) {
+			return maKeTiep(con);
+		}
+	}
+
+	private String maKeTiep(Connection con) throws SQLException {
+		String sql = "SELECT MAX(TRY_CONVERT(bigint, SUBSTRING(maDM, 3, 50))) "
+				+ "FROM dbo.DanhMucSanPham WITH (UPDLOCK, HOLDLOCK) "
+				+ "WHERE maDM LIKE 'DM[0-9]%' AND SUBSTRING(maDM, 3, 50) NOT LIKE '%[^0-9]%'";
+		try (PreparedStatement ps = con.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
+			rs.next();
+			return String.format(Locale.ROOT, "DM%03d", Math.addExact(rs.getLong(1), 1L));
+		}
+	}
+
+	public String themTuDong(DanhMucSanPham dm) throws SQLException {
+		try (Connection con = Connect.moKetNoiMoi()) {
+			con.setAutoCommit(false);
+			try {
+				String ma = maKeTiep(con);
+				if (!chen(con, ma, dm)) throw new SQLException("Chưa lưu được danh mục.");
+				con.commit();
+				return ma;
+			} catch (SQLException | RuntimeException ex) {
+				con.rollback();
+				throw ex;
+			}
+		}
+	}
+
 	public boolean them(DanhMucSanPham danhMuc) throws SQLException {
+		try (Connection con = Connect.moKetNoiMoi()) {
+			return chen(con, danhMuc.getMaDM(), danhMuc);
+		}
+	}
+
+	private boolean chen(Connection con, String ma, DanhMucSanPham danhMuc) throws SQLException {
 		String sql = "INSERT INTO dbo.DanhMucSanPham " + "(maDM, tenDM, tyLeLoiNhuan, moTa, maThue) "
 				+ "VALUES (?, ?, ?, ?, ?)";
 
-		try (Connection con = Connect.moKetNoiMoi(); PreparedStatement ps = con.prepareStatement(sql)) {
-			ps.setString(1, danhMuc.getMaDM());
+		try (PreparedStatement ps = con.prepareStatement(sql)) {
+			ps.setString(1, ma);
 			ps.setNString(2, danhMuc.getTenDM());
 			ps.setBigDecimal(3, danhMuc.getTyLeLoiNhuan());
 			ps.setNString(4, danhMuc.getMoTa());

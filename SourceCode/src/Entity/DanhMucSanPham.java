@@ -3,7 +3,9 @@ package Entity;
 import java.math.BigDecimal;
 
 public class DanhMucSanPham {
-	private String maDM, tenDM, moTa;
+	private String maDM;
+	private String tenDM;
+	private String moTa;
 	private BigDecimal tyLeLoiNhuan;
 	private Thue thue;
 
