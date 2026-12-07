@@ -37,6 +37,7 @@ public final class ThanhTimKiem {
 		row.add(button, BorderLayout.EAST);
 		row.setPreferredSize(new Dimension(380, 44));
 		row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+		row.putClientProperty("ultramart.thanhTimKiem", Boolean.TRUE);
 		return row;
 	}
 

@@ -8,6 +8,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
+import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.Dialog;
 import java.awt.Font;
@@ -24,11 +25,16 @@ import java.awt.event.WindowEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
+import java.io.IOException;
+import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ImageIcon;
 import javax.swing.JComponent;
@@ -49,6 +55,7 @@ import Entity.TaiKhoan;
 import Util.PhienDangNhap;
 
 public class UI extends JFrame {
+	private final java.util.List<TaoHoaDonUI.BanTam> hoaDonTamTrongPhien = new java.util.ArrayList<>();
 
 	private static final String FONT_SCALED_PROPERTY = "ultramart.fontScaled";
 	private static final String SCALE_LISTENER_PROPERTY = "ultramart.scaleListenerInstalled";
@@ -66,6 +73,7 @@ public class UI extends JFrame {
 
 	private JPanel sidebar;
 	private JPanel header;
+	private final JPanel hangDauTrang = new JPanel(new CardLayout());
 	private JPanel contentPanel;
 	private JPanel menuPanel;
 	private JPanel bottomPanel;
@@ -87,7 +95,13 @@ public class UI extends JFrame {
 
 		setTitle("UltraMart - Hệ thống quản lý siêu thị điện máy");
 
-		setMinimumSize(new Dimension(1000, 650));
+		Dimension manHinh = Toolkit.getDefaultToolkit().getScreenSize();
+		setMinimumSize(new Dimension(Math.min(760,manHinh.width),Math.min(520,manHinh.height)));
+		javax.swing.Timer doiCo = new javax.swing.Timer(120, e -> scaleComponentTree(getContentPane()));
+		doiCo.setRepeats(false);
+		addComponentListener(new java.awt.event.ComponentAdapter() {
+			public void componentResized(java.awt.event.ComponentEvent e) { doiCo.restart(); }
+		});
 		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 		setLayout(new BorderLayout());
 
@@ -129,16 +143,25 @@ public class UI extends JFrame {
 							|| !(windowEvent.getWindow() instanceof Dialog))
 						return;
 					Dialog dialog = (Dialog) windowEvent.getWindow();
+					if (dialog instanceof javax.swing.JDialog hop
+							&& Boolean.TRUE.equals(hop.getRootPane().getClientProperty("ultramart.kichThuocRieng"))) {
+						return;
+					}
 					SwingUtilities.invokeLater(() -> {
 						scaleComponentTree(dialog);
 						Dimension current = dialog.getSize();
 						dialog.pack();
 						Dimension packed = dialog.getSize();
-						Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-						int width = Math.min(screen.width, Math.max(current.width, packed.width));
-						int height = Math.min(screen.height, Math.max(current.height, packed.height));
-						dialog.setSize(width, height);
-						dialog.setLocationRelativeTo(dialog.getOwner());
+						Component cha = dialog.getOwner() == null ? dialog : dialog.getOwner();
+						Rectangle screen = CuaSoHoaDon.vungLamViec(cha);
+						if (dialog instanceof javax.swing.JDialog hop
+								&& (packed.width > screen.width || packed.height > screen.height)) {
+							Container noiDung = hop.getContentPane();
+							Dimension can = noiDung.getPreferredSize();
+							hop.setContentPane(CuaSoHoaDon.cuonNoiDung(noiDung, can.width, can.height));
+						}
+						CuaSoHoaDon.gioiHanTrongManHinh(dialog, cha, screen,
+								Math.max(current.width, packed.width), Math.max(current.height, packed.height));
 					});
 				}
 			}, AWTEvent.WINDOW_EVENT_MASK);
@@ -148,13 +171,23 @@ public class UI extends JFrame {
 	private static void scaleComponentTree(Component component) {
 		if (component instanceof JComponent) {
 			JComponent swingComponent = (JComponent) component;
-			if (!Boolean.TRUE.equals(swingComponent.getClientProperty(FONT_SCALED_PROPERTY))) {
-				Font font = swingComponent.getFont();
-				if (font != null) {
-					int size = Math.max(12, Math.round(font.getSize2D() * 1.15f));
-					swingComponent.setFont(font.deriveFont((float) size));
-				}
-				swingComponent.putClientProperty(FONT_SCALED_PROPERTY, Boolean.TRUE);
+			Font font = (Font) swingComponent.getClientProperty(FONT_SCALED_PROPERTY);
+			if (font == null) {
+				font = swingComponent.getFont();
+				if (font != null) swingComponent.putClientProperty(FONT_SCALED_PROPERTY,font);
+			}
+			java.awt.Window owner = SwingUtilities.getWindowAncestor(component);
+			if (font != null) {
+				int w = owner == null ? 1280 : owner.getWidth();
+				float scale = Math.max(0.95f,Math.min(1.2f,w / 1280f));
+				int size = Math.max(12,Math.round(font.getSize2D()*scale));
+				if (swingComponent.getFont().getSize()!=size) swingComponent.setFont(font.deriveFont((float)size));
+			}
+			if (swingComponent instanceof javax.swing.JButton nut && "Xem chi tiết".equalsIgnoreCase(nut.getText())
+					&& !Boolean.TRUE.equals(nut.getClientProperty("ultramart.giuKieuNut"))) {
+				nut.setUI(new javax.swing.plaf.basic.BasicButtonUI());
+				nut.setBackground(new Color(255,226,122)); nut.setForeground(Color.BLACK);
+				nut.setOpaque(true); nut.setContentAreaFilled(true);
 			}
 		}
 
@@ -267,7 +300,7 @@ public class UI extends JFrame {
 
 		sidebar = new JPanel(new BorderLayout());
 
-		sidebar.setPreferredSize(new Dimension(153, 0));
+		
 		sidebar.setMinimumSize(new Dimension(65, 0));
 		sidebar.setBackground(NEN_MENU);
 
@@ -275,7 +308,7 @@ public class UI extends JFrame {
 
 		header = new JPanel(new BorderLayout());
 
-		header.setPreferredSize(new Dimension(153, 105));
+		
 		header.setBackground(NEN_MENU);
 
 		ImageIcon logoIcon = doiKichThuocAnh("logo.png", 120, 95);
@@ -335,7 +368,7 @@ public class UI extends JFrame {
 			moLapHoaDonNhanh();
 			chonMenu(quickInvoice);
 		});
-		menuPanel.add(quickInvoice);
+		if (PhienDangNhap.duocMoTrang("Lập hóa đơn")) menuPanel.add(quickInvoice);
 		taoMenu("♙", "nhanvien.png", "Nhân viên");
 		taoMenu("◷", "calam.png", "Ca làm");
 		taoMenu("◔", "thongke.png", "Báo cáo");
@@ -347,29 +380,30 @@ public class UI extends JFrame {
 
 		// ---------- Menu phía dưới ----------
 
-		bottomPanel = new JPanel();
-
-		bottomPanel.setLayout(new BoxLayout(bottomPanel, BoxLayout.Y_AXIS));
+		bottomPanel = new JPanel(new BorderLayout());
 		bottomPanel.setBackground(NEN_MENU);
-		bottomPanel.setBorder(new EmptyBorder(0, 0, 20, 0));
+		bottomPanel.setBorder(new EmptyBorder(6, 7, 8, 7));
 
-		JButton btnHuongDan = taoNutMenu("ⓘ", "huongdan.png", "Hướng dẫn");
+		javax.swing.JPopupMenu menuTaiKhoan = new javax.swing.JPopupMenu();
+		javax.swing.JMenuItem btnHuongDan = taoMucTaiKhoan("Hướng dẫn", "huongdan.png");
+		javax.swing.JMenuItem btnThongTin = taoMucTaiKhoan("Thông tin ứng dụng", "xemchitiet.png");
+		javax.swing.JMenuItem btnDoiMatKhau = taoMucTaiKhoan("Đổi mật khẩu", "doimk.png");
+		javax.swing.JMenuItem btnDangXuat = taoMucTaiKhoan("Đăng xuất", "dangxuat.png");
+		btnDangXuat.setForeground(new Color(161, 44, 38));
+		menuTaiKhoan.add(btnHuongDan);
+		menuTaiKhoan.add(btnThongTin);
+		menuTaiKhoan.add(btnDoiMatKhau);
+		menuTaiKhoan.addSeparator();
+		menuTaiKhoan.add(btnDangXuat);
 
-		JButton btnDoiMatKhau = taoNutMenu("⚿", "doimk.png", "Đổi mật khẩu");
-
-		JButton btnDangXuat = taoNutMenu("⇥", "dangxuat.png", "Đăng xuất");
-
-		bottomPanel.add(btnHuongDan);
-		bottomPanel.add(btnDoiMatKhau);
-		bottomPanel.add(btnDangXuat);
+		JButton nutTaiKhoan = taoNutTaiKhoan(menuTaiKhoan);
+		String nhanDayDu = nutTaiKhoan.getText();
+		bottomPanel.add(nutTaiKhoan, BorderLayout.CENTER);
 
 		// ---------- Hướng dẫn ----------
 
-		btnHuongDan.addActionListener(e -> {
-
-			JOptionPane.showMessageDialog(this, "Chọn chức năng trên thanh menu để sử dụng hệ thống UltraMart.",
-					"Hướng dẫn", JOptionPane.INFORMATION_MESSAGE);
-		});
+		btnHuongDan.addActionListener(e -> moHuongDan());
+		btnThongTin.addActionListener(e -> moThongTinUngDung());
 
 		// ---------- Đổi mật khẩu ----------
 
@@ -401,13 +435,58 @@ public class UI extends JFrame {
 		sidebar.add(cuonMenu, BorderLayout.CENTER);
 		sidebar.add(bottomPanel, BorderLayout.SOUTH);
 
+		// Đo theo nhãn tài khoản và các nút, kể cả khi danh sách cần cuộn.
+		int rongNoiDung = Math.max(bottomPanel.getPreferredSize().width, header.getPreferredSize().width);
+		for (Component item : menuPanel.getComponents()) {
+			JButton button = (JButton) item;
+			rongNoiDung = Math.max(rongNoiDung, button.getUI().getPreferredSize(button).width
+					+ cuonMenu.getVerticalScrollBar().getPreferredSize().width);
+		}
+		final int rongMacDinh = rongNoiDung + 6;
+		final int[] rongMo = {rongMacDinh};
+		sidebar.setPreferredSize(new Dimension(rongMacDinh, 0));
+		header.setPreferredSize(new Dimension(rongMacDinh, 105));
+		JPanel mepKeo = new JPanel();
+		mepKeo.setBackground(NEN_MENU);
+		mepKeo.setPreferredSize(new Dimension(6, 0));
+		mepKeo.setCursor(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR));
+		mepKeo.setToolTipText("Kéo để chỉnh chiều rộng · Nhấp đúp để vừa nội dung");
+		sidebar.add(mepKeo, BorderLayout.EAST);
+		MouseAdapter keo = new MouseAdapter() {
+			private int viTriDau, rongBanDau;
+
+			@Override public void mousePressed(MouseEvent e) {
+				viTriDau = e.getXOnScreen();
+				rongBanDau = sidebar.getWidth();
+			}
+
+			@Override public void mouseDragged(MouseEvent e) {
+				if (thuGon) return;
+				int rong = rongBanDau + e.getXOnScreen() - viTriDau;
+				rongMo[0] = Math.max(rongMacDinh, Math.min(rong, getContentPane().getWidth() / 2));
+				sidebar.setPreferredSize(new Dimension(rongMo[0], 0));
+				sidebar.revalidate();
+			}
+
+			@Override public void mouseClicked(MouseEvent e) {
+				if (!thuGon && e.getClickCount() == 2) {
+					rongMo[0] = rongMacDinh;
+					sidebar.setPreferredSize(new Dimension(rongMacDinh, 0));
+					sidebar.revalidate();
+				}
+			}
+		};
+		mepKeo.addMouseListener(keo);
+		mepKeo.addMouseMotionListener(keo);
+
 		// ---------- Sự kiện thu gọn menu ----------
 
 		btnThuGon.addActionListener(e -> {
 
 			thuGon = !thuGon;
 
-			int rong = thuGon ? 65 : 153;
+			int rong = thuGon ? 65 : rongMo[0];
+			mepKeo.setVisible(!thuGon);
 
 			sidebar.setPreferredSize(new Dimension(rong, 0));
 			header.setPreferredSize(new Dimension(rong, 105));
@@ -415,13 +494,158 @@ public class UI extends JFrame {
 			logo.setVisible(!thuGon);
 
 			capNhatMenuThuGon(menuPanel, rong);
-			capNhatMenuThuGon(bottomPanel, rong);
+			menuTaiKhoan.setVisible(false);
+			nutTaiKhoan.setText(thuGon ? "" : nhanDayDu);
+			nutTaiKhoan.setHorizontalAlignment(thuGon ? SwingConstants.CENTER : SwingConstants.LEFT);
 
 			sidebar.revalidate();
 			sidebar.repaint();
 
 			revalidate();
 		});
+	}
+
+	private void moThongTinUngDung() {
+		javax.swing.JDialog hopThoai = new javax.swing.JDialog(this, "Thông tin ứng dụng",
+				Dialog.ModalityType.APPLICATION_MODAL);
+		hopThoai.setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+		JPanel noiDung = new JPanel(new BorderLayout(0, 18));
+		noiDung.setBackground(Color.WHITE);
+		noiDung.setBorder(new EmptyBorder(22, 24, 18, 24));
+
+		JPanel dauTrang = new JPanel(new BorderLayout(16, 0));
+		dauTrang.setOpaque(false);
+		ImageIcon bieuTuong = doiKichThuocAnh("logo.png", 110, 80);
+		if (bieuTuong != null) dauTrang.add(new JLabel(bieuTuong), BorderLayout.WEST);
+		JPanel gioiThieu = new JPanel();
+		gioiThieu.setOpaque(false);
+		gioiThieu.setLayout(new BoxLayout(gioiThieu, BoxLayout.Y_AXIS));
+		JLabel ten = new JLabel("UltraMart");
+		ten.setFont(ten.getFont().deriveFont(Font.BOLD, 29f));
+		ten.setForeground(new Color(194, 68, 0));
+		gioiThieu.add(ten);
+		gioiThieu.add(new JLabel("Hệ thống quản lý siêu thị điện máy"));
+		gioiThieu.add(Box.createVerticalStrut(7));
+		gioiThieu.add(new JLabel("<html>Hỗ trợ bán hàng, đặt cọc, đổi trả<br>và theo dõi hoạt động cửa hàng.</html>"));
+		dauTrang.add(gioiThieu, BorderLayout.CENTER);
+		noiDung.add(dauTrang, BorderLayout.NORTH);
+
+		JPanel thongTin = new JPanel(new BorderLayout(0, 10));
+		thongTin.setOpaque(false);
+		thongTin.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createMatteBorder(1, 0, 1, 0, new Color(221, 226, 232)),
+				new EmptyBorder(14, 0, 14, 0)));
+		JPanel doAn = new JPanel(new GridLayout(0, 2, 8, 8));
+		doAn.setOpaque(false);
+		doAn.add(new JLabel("Phiên bản"));
+		doAn.add(new JLabel("1.0.0"));
+		doAn.add(new JLabel("Nhóm phát triển"));
+		doAn.add(new JLabel("Nhóm 04 · DHKTPM20A"));
+		doAn.add(new JLabel("Môn học"));
+		doAn.add(new JLabel("Phát triển ứng dụng"));
+		thongTin.add(doAn, BorderLayout.NORTH);
+		thongTin.add(new JLabel("<html><b>Thành viên</b><br>Phạm Nguyễn Vĩnh Thụy<br>"
+				+ "Phạm Thị My<br>Đào Thị Thanh Loan<br>Trần Huỳnh Trân</html>"), BorderLayout.CENTER);
+		noiDung.add(thongTin, BorderLayout.CENTER);
+
+		JPanel thaoTac = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
+		thaoTac.setOpaque(false);
+		JButton huongDan = new JButton("Hướng dẫn sử dụng");
+		huongDan.addActionListener(e -> moHuongDan());
+		JButton chiTiet = new JButton("Chi tiết hệ thống");
+		chiTiet.addActionListener(e -> JOptionPane.showMessageDialog(hopThoai,
+				"Java đang chạy: " + System.getProperty("java.version")
+						+ "\nHệ điều hành: " + System.getProperty("os.name")
+						+ "\nGiao diện: Java Swing\nCơ sở dữ liệu: Microsoft SQL Server",
+				"Chi tiết hệ thống", JOptionPane.INFORMATION_MESSAGE));
+		JButton dong = new JButton("Đóng");
+		GiaoDienChung.apDungNutVang(dong);
+		dong.addActionListener(e -> hopThoai.dispose());
+		thaoTac.add(huongDan);
+		thaoTac.add(chiTiet);
+		thaoTac.add(dong);
+		noiDung.add(thaoTac, BorderLayout.SOUTH);
+		hopThoai.setContentPane(noiDung);
+		hopThoai.getRootPane().setDefaultButton(dong);
+		hopThoai.getRootPane().registerKeyboardAction(e -> hopThoai.dispose(),
+				javax.swing.KeyStroke.getKeyStroke("ESCAPE"), JComponent.WHEN_IN_FOCUSED_WINDOW);
+		hopThoai.pack();
+		hopThoai.setLocationRelativeTo(this);
+		hopThoai.setVisible(true);
+	}
+
+	private void moHuongDan() {
+		Path tepTuongDoi = Path.of("HuongDan_UltraMart", "index.html");
+		try {
+			Path tep = tepTuongDoi.toAbsolutePath();
+			if (!Files.isRegularFile(tep)) {
+				Path viTriChuongTrinh = Path.of(UI.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+				// Eclipse chạy từ bin. Khi đóng gói, thư mục hướng dẫn có thể đặt cạnh tệp JAR.
+				tep = viTriChuongTrinh.resolveSibling(tepTuongDoi);
+			}
+			if (!Files.isRegularFile(tep)) {
+				JOptionPane.showMessageDialog(this, "Hãy đặt thư mục HuongDan_UltraMart cạnh thư mục src hoặc cạnh tệp JAR.",
+						"Thiếu tệp hướng dẫn", JOptionPane.WARNING_MESSAGE);
+				return;
+			}
+			if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+				JOptionPane.showMessageDialog(this, "Mở tệp hướng dẫn trong trình duyệt:\n" + tep,
+						"Hướng dẫn sử dụng", JOptionPane.INFORMATION_MESSAGE);
+				return;
+			}
+			Desktop.getDesktop().browse(tep.toUri());
+		} catch (IOException | URISyntaxException | SecurityException ex) {
+			JOptionPane.showMessageDialog(this, "Không mở được trang hướng dẫn. " + ex.getMessage(),
+					"Hướng dẫn sử dụng", JOptionPane.WARNING_MESSAGE);
+		}
+	}
+
+	private javax.swing.JMenuItem taoMucTaiKhoan(String ten, String tepAnh) {
+		javax.swing.JMenuItem muc = new javax.swing.JMenuItem(ten, doiKichThuocAnh(tepAnh, 18, 18));
+		muc.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+		muc.setIconTextGap(9);
+		muc.setBorder(new EmptyBorder(8, 10, 8, 16));
+		return muc;
+	}
+
+	private JButton taoNutTaiKhoan(javax.swing.JPopupMenu menuTaiKhoan) {
+		TaiKhoan taiKhoan = PhienDangNhap.getTaiKhoan();
+		String ten = taiKhoan != null && taiKhoan.getNhanVien() != null
+				? taiKhoan.getNhanVien().getHoTen() : "Chưa đăng nhập";
+		String vaiTro = taiKhoan != null && taiKhoan.getVaiTro() != null
+				? taiKhoan.getVaiTro().getTenHienThi() : "";
+		String thongTin = vaiTro.isEmpty() ? ten : ten + " · " + vaiTro;
+		String nhan = "<html><div style='width:78px'><b>" + thoatHtml(ten)
+				+ "</b><br><span style='color:#606775'>" + thoatHtml(vaiTro) + "</span></div></html>";
+		ImageIcon avatar = doiKichThuocAnh("user.png", 23, 23);
+		JButton nut = new JButton(nhan, avatar);
+		if (avatar == null) {
+			nut.setIcon(javax.swing.UIManager.getIcon("FileView.computerIcon"));
+		}
+		nut.setUI(new javax.swing.plaf.basic.BasicButtonUI());
+		nut.setHorizontalAlignment(SwingConstants.LEFT);
+		nut.setIconTextGap(7);
+		nut.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+		nut.setBackground(Color.WHITE);
+		nut.setForeground(new Color(36, 42, 50));
+		nut.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createLineBorder(new Color(212, 217, 224)),
+				new EmptyBorder(6, 7, 6, 7)));
+		nut.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		nut.setToolTipText(thongTin);
+		nut.getAccessibleContext().setAccessibleName("Menu tài khoản · " + thongTin);
+		nut.addActionListener(e -> {
+			if (menuTaiKhoan.isVisible()) {
+				menuTaiKhoan.setVisible(false);
+			} else {
+				menuTaiKhoan.show(nut, 0, -menuTaiKhoan.getPreferredSize().height - 4);
+			}
+		});
+		return nut;
+	}
+
+	private static String thoatHtml(String text) {
+		return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
 	}
 
 	// ================= XỬ LÝ ĐỔI MẬT KHẨU =================
@@ -516,6 +740,7 @@ public class UI extends JFrame {
 
 	private void taoMenu(String kyTuDuPhong, String tenAnh, String ten) {
 
+		if (!PhienDangNhap.duocMoTrang(ten)) return;
 		JButton btn = taoNutMenu(kyTuDuPhong, tenAnh, ten);
 
 		btn.addActionListener(e -> {
@@ -615,58 +840,10 @@ public class UI extends JFrame {
 		contentPanel.setBackground(NEN_CHINH);
 
 		// Giảm khoảng trống viền để tăng diện tích nội dung
-		contentPanel.setBorder(new EmptyBorder(12, 18, 12, 18));
+		contentPanel.setBorder(new EmptyBorder(6, 18, 12, 18));
 
-		// ---------- Thanh phía trên ----------
-
-		JPanel topBar = new JPanel(new BorderLayout(20, 0));
-
-		topBar.setOpaque(false);
-		topBar.setPreferredSize(new Dimension(0, 62));
-
-		// ---------- Thông tin tài khoản ----------
-
-		JPanel userPanel = new JPanel(new BorderLayout(9, 0));
-
-		userPanel.setBackground(new Color(238, 240, 243));
-		userPanel.setBorder(new EmptyBorder(7, 10, 7, 12));
-		userPanel.setPreferredSize(new Dimension(220, 58));
-
-		ImageIcon avatarIcon = doiKichThuocAnh("user.png", 24, 24);
-
-		JLabel avatar;
-
-		if (avatarIcon != null) {
-
-			avatar = new JLabel(avatarIcon);
-
-		} else {
-
-			avatar = new JLabel("👨🏻");
-			avatar.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 24));
-		}
-
-		TaiKhoan taiKhoan = PhienDangNhap.getTaiKhoan();
-
-		String tenNguoiDung = taiKhoan != null && taiKhoan.getNhanVien() != null ? taiKhoan.getNhanVien().getHoTen()
-				: "Chưa đăng nhập";
-
-		String vaiTro = taiKhoan != null ? taiKhoan.getVaiTro().getTenHienThi() : "";
-
-		String tenAnToan = tenNguoiDung.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-
-		String vaiTroAnToan = vaiTro.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-
-		JLabel userInfo = new JLabel("<html><div style='width:155px'><b>" + tenAnToan
-				+ "</b><br><font color='#777777' size='3'>" + vaiTroAnToan + "</font></div></html>");
-
-		userInfo.setFont(new Font("Arial", Font.PLAIN, 12));
-		avatar.setHorizontalAlignment(SwingConstants.CENTER);
-
-		userPanel.add(avatar, BorderLayout.WEST);
-		userPanel.add(userInfo, BorderLayout.CENTER);
-
-		topBar.add(userPanel, BorderLayout.EAST);
+		hangDauTrang.setOpaque(false);
+		contentPanel.add(hangDauTrang, BorderLayout.NORTH);
 
 		// ---------- Khu vực nội dung chính ----------
 
@@ -676,10 +853,10 @@ public class UI extends JFrame {
 		mainContent.setBorder(BorderFactory.createEmptyBorder());
 
 		// Trang chủ tổng quan
-		mainContent.add(taoTrangChu(), "Trang chủ");
+		themTrang(taoTrangChu(), "Trang chủ");
 
 		cacTrangDaTao.add("Trang chủ");
-		((CardLayout) mainContent.getLayout()).show(mainContent, "Trang chủ");
+		hienTheTrang("Trang chủ");
 
 		// Màn hình chưa triển khai
 		placeholder = new JLabel("", SwingConstants.CENTER);
@@ -688,7 +865,7 @@ public class UI extends JFrame {
 
 		mainContent.add(placeholder, "Khác");
 
-		contentPanel.add(topBar, BorderLayout.NORTH);
+		
 
 		/*
 		 * KHÔNG BỌC mainContent BẰNG JScrollPane. CardLayout sẽ tự mở rộng màn hình con
@@ -697,37 +874,93 @@ public class UI extends JFrame {
 		contentPanel.add(mainContent, BorderLayout.CENTER);
 	}
 
+	private void themTrang(JPanel trang, String tenTrang) {
+		themDauTrang(trang, tenTrang);
+		mainContent.add(trang, tenTrang);
+	}
+
+	private void themDauTrang(JPanel trang, String tenTrang) {
+		boolean coTimKiemChinh = switch (tenTrang) {
+			case "Nhân viên", "Sản phẩm", "Ca làm", "Khách hàng", "Ưu đãi", "Đổi Trả" -> true;
+			default -> false;
+		};
+		JComponent timKiem = coTimKiemChinh ? timThanhTimKiem(trang) : null;
+		if (timKiem == null)
+			return;
+		Container noiCu = timKiem.getParent();
+		noiCu.remove(timKiem);
+		noiCu.revalidate();
+		JPanel dauTrang = new JPanel(new BorderLayout());
+		dauTrang.setOpaque(false);
+		dauTrang.setName(tenTrang);
+		java.awt.Insets leTrang = trang.getInsets();
+		dauTrang.setBorder(new EmptyBorder(0, leTrang.left, 0, leTrang.right));
+		dauTrang.add(timKiem, BorderLayout.CENTER);
+		hangDauTrang.add(dauTrang, tenTrang);
+	}
+
+	private JComponent timThanhTimKiem(Container noiDung) {
+		for (Component con : noiDung.getComponents()) {
+			if (con instanceof JComponent o && Boolean.TRUE.equals(o.getClientProperty("ultramart.thanhTimKiem")))
+				return o;
+			if (con instanceof Container khuVuc) {
+				JComponent timThay = timThanhTimKiem(khuVuc);
+				if (timThay != null) return timThay;
+			}
+		}
+		return null;
+	}
+
+	private void hienTheTrang(String tenTrang) {
+		((CardLayout) mainContent.getLayout()).show(mainContent, tenTrang);
+		boolean hienDauTrang = java.util.Arrays.stream(hangDauTrang.getComponents())
+				.anyMatch(dauTrang -> tenTrang.equals(dauTrang.getName()));
+		hangDauTrang.setVisible(hienDauTrang);
+		if (hienDauTrang) {
+			((CardLayout) hangDauTrang.getLayout()).show(hangDauTrang, tenTrang);
+		}
+		contentPanel.revalidate();
+		contentPanel.repaint();
+	}
+
+	private void xoaDauTrang(String tenTrang) {
+		for (Component dauTrang : hangDauTrang.getComponents()) {
+			if (tenTrang.equals(dauTrang.getName())) {
+				hangDauTrang.remove(dauTrang);
+				return;
+			}
+		}
+	}
+
 	// ================= CHUYỂN MÀN HÌNH =================
 
 	private boolean hienThiManHinh(String ten) {
 		String tenTrang = ten == null ? "" : ten.trim();
 
-		boolean canQuyenQuanLy = "Sản phẩm".equals(tenTrang) || "Nhà cung cấp".equals(tenTrang)
-				|| "Ưu đãi".equals(tenTrang) || "Nhân viên".equals(tenTrang) || "Ca làm".equals(tenTrang)
-				|| "Báo cáo".equals(tenTrang);
-
-		if (canQuyenQuanLy && !PhienDangNhap.coQuyenQuanLy()) {
-			JOptionPane.showMessageDialog(this, "Chức năng này cần quyền quản lý.", "Không đủ quyền",
+		if (!PhienDangNhap.duocMoTrang(tenTrang)) {
+			JOptionPane.showMessageDialog(this, "Tài khoản không có quyền mở chức năng này.", "Không đủ quyền",
 					JOptionPane.WARNING_MESSAGE);
 			return false;
 		}
 
 		try {
-			if (!cacTrangDaTao.contains(tenTrang)) {
+			boolean daCoTrang = cacTrangDaTao.contains(tenTrang);
+			if (!daCoTrang) {
 				JPanel trang = taoTrangChucNang(tenTrang);
 				if (trang == null) {
 					placeholder.setText("Màn hình " + tenTrang + " chưa được triển khai.");
-					((CardLayout) mainContent.getLayout()).show(mainContent, "Khác");
+					hienTheTrang("Khác");
 					return true;
 				}
 				if ("Nhân viên".equals(tenTrang) || "Ca làm".equals(tenTrang) || "Báo cáo".equals(tenTrang)) {
 					apDungCaiThienHienThi(trang);
 				}
-				mainContent.add(trang, tenTrang);
+				themTrang(trang, tenTrang);
 				cacTrangDaTao.add(tenTrang);
 			}
 
-			((CardLayout) mainContent.getLayout()).show(mainContent, tenTrang);
+			hienTheTrang(tenTrang);
+			if (daCoTrang) taiLaiTrangDangMo();
 			mainContent.revalidate();
 			mainContent.repaint();
 			return true;
@@ -746,13 +979,31 @@ public class UI extends JFrame {
 			return;
 		}
 		String tenTrang = "Lập hóa đơn";
-		if (!cacTrangDaTao.contains(tenTrang)) {
-			mainContent.add(new TaoHoaDonUI(true), tenTrang);
+		boolean daCoTrang = cacTrangDaTao.contains(tenTrang);
+		if (!daCoTrang) {
+			themTrang(new TaoHoaDonUI(true, hoaDonTamTrongPhien), tenTrang);
 			cacTrangDaTao.add(tenTrang);
 		}
-		((CardLayout) mainContent.getLayout()).show(mainContent, tenTrang);
+		hienTheTrang(tenTrang);
+		if (daCoTrang) taiLaiTrangDangMo();
 		mainContent.revalidate();
 		mainContent.repaint();
+	}
+
+	private void taiLaiTrangDangMo() {
+		for (Component trang : mainContent.getComponents()) {
+			if (!trang.isVisible()) continue;
+			if (trang instanceof TaoHoaDonUI hoaDon) hoaDon.taiLaiKhiMoTrang();
+			else if (trang instanceof TrangChuPanel trangChu) trangChu.taiDuLieu();
+			else if (trang instanceof GiaoDienQuanLyUuDai uuDai) uuDai.taiDanhSach();
+			else if (trang instanceof GiaoDienQuanLySanPham sanPham) sanPham.taiSanPhamTheoTuKhoa();
+			else if (trang instanceof DanhMucNhaCungCapUI danhMuc) danhMuc.taiDanhSach();
+			else if (trang instanceof NhanVienPanel nhanVien) nhanVien.taiDanhSach();
+			else if (trang instanceof ThongKePanel baoCao) baoCao.taiBaoCao();
+			else if (trang instanceof KhachHangUI khachHang) khachHang.taiDanhSach();
+			else if (trang instanceof DoiTraUI doiTra) doiTra.loadHistoryIfValid();
+			return;
+		}
 	}
 
 	private JPanel taoTrangChucNang(String tenTrang) {
@@ -764,7 +1015,7 @@ public class UI extends JFrame {
 		case "Nhà cung cấp":
 			return new DanhMucNhaCungCapUI(false, this::lamMoiTrangSanPham);
 		case "Hóa đơn":
-			return new TaoHoaDonUI();
+			return new TaoHoaDonUI(false, hoaDonTamTrongPhien);
 		case "Nhân viên":
 			return new NhanVienPanel();
 		case "Ca làm":
@@ -783,8 +1034,21 @@ public class UI extends JFrame {
 		}
 	}
 
-	private TrangChuPanel taoTrangChu() {
+	private JPanel taoTrangChu() {
 		boolean quanLy = PhienDangNhap.coQuyenQuanLy();
+		if (!quanLy) {
+			boolean banHang = PhienDangNhap.coQuyen("HOA_DON_TAO");
+			return new TrangChuPanel(banHang ? this::moLapHoaDonNhanh : null,
+				banHang ? () -> {
+					moLapHoaDonNhanh();
+					for (Component c : mainContent.getComponents())
+						if (c.isVisible() && c instanceof TaoHoaDonUI hd) hd.moBanTamTuTrangChu();
+				} : () -> moTrangTuTrangChu("Khách hàng"),
+				banHang ? null : () -> {
+					if (moTrangTuTrangChu("Đổi Trả") instanceof DoiTraUI dt)
+						dt.new TaoPhieuDialog().setVisible(true);
+				});
+		}
 		return new TrangChuPanel(this::moLapHoaDonNhanh, quanLy ? this::moBaoCaoHomNay : null, this::moHoaDonHomNay,
 				this::moChiTietHoaDonTuTrangChu, quanLy ? this::moSanPhamTuTrangChu : null);
 	}
@@ -833,6 +1097,7 @@ public class UI extends JFrame {
 		for (Component trang : mainContent.getComponents()) {
 			if (trang instanceof GiaoDienQuanLySanPham) {
 				mainContent.remove(trang);
+				xoaDauTrang("Sản phẩm");
 				cacTrangDaTao.remove("Sản phẩm");
 				return;
 			}
