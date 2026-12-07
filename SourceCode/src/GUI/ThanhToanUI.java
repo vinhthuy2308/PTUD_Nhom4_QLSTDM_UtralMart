@@ -1,6 +1,8 @@
 
 package GUI;
 
+import Entity.HoaDon;
+
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
 import java.awt.image.BufferedImage;
@@ -118,7 +120,7 @@ public class ThanhToanUI extends JPanel {
 		lblTongTitle.setFont(new Font("Arial", Font.BOLD, 13));
 		lblTongTitle.setForeground(Color.GRAY);
 
-		JLabel lblTongTien = new JLabel(dinhDangTien.format(tongTien) + " đ");
+		JLabel lblTongTien = new JLabel(dinhDangTien.format(tongTien) + " VNĐ");
 		lblTongTien.setFont(new Font("Arial", Font.BOLD, 28));
 		lblTongTien.setForeground(DO);
 
@@ -181,12 +183,12 @@ public class ThanhToanUI extends JPanel {
 
 		JButton btnHuy = new JButton("HỦY");
 		btnHuy.setFont(new Font("Arial", Font.BOLD, 14));
-		btnHuy.setPreferredSize(new Dimension(130, 48));
+		btnHuy.setPreferredSize(new Dimension(110, 46));
 		btnHuy.addActionListener(e -> quayLai.run());
 
 		JButton btnXacNhan = new JButton("XÁC NHẬN THANH TOÁN");
 		btnXacNhan.setFont(new Font("Arial", Font.BOLD, 15));
-		btnXacNhan.setPreferredSize(new Dimension(300, 48));
+		btnXacNhan.setPreferredSize(new Dimension(230, 46));
 		btnXacNhan.setBackground(VANG);
 		btnXacNhan.setForeground(CHU);
 		btnXacNhan.setFocusPainted(false);
@@ -228,7 +230,7 @@ public class ThanhToanUI extends JPanel {
 
 	private JPanel taoPanelTienMat() {
 
-		JPanel panel = new JPanel(new GridLayout(1, 2, 15, 0));
+		JPanel panel = CuaSoHoaDon.luoiCoGian(2, 12, 650);
 		panel.setOpaque(false);
 
 		// Thông tin tiền mặt
@@ -240,7 +242,7 @@ public class ThanhToanUI extends JPanel {
 		JLabel lblNhap = taoLabel("Tiền khách đưa (VNĐ)", 14, true);
 
 		txtTienKhachDua = new JTextField(dinhDangTien.format(tongTien));
-		((AbstractDocument) txtTienKhachDua.getDocument()).setDocumentFilter(new BoLocTienMat());
+		ganBoLocTien(txtTienKhachDua, () -> true);
 
 		txtTienKhachDua.setFont(new Font("Arial", Font.BOLD, 27));
 		txtTienKhachDua.setHorizontalAlignment(SwingConstants.RIGHT);
@@ -248,7 +250,7 @@ public class ThanhToanUI extends JPanel {
 
 		JLabel lblThua = taoLabel("TIỀN THỪA / CÒN THIẾU", 13, true);
 
-		lblTienThua = taoLabel("0 đ", 24, true);
+		lblTienThua = taoLabel("0 VNĐ", 24, true);
 		lblTienThua.setForeground(XANH);
 
 		lblTrangThaiTienMat = taoLabel("Đã đủ tiền thanh toán", 12, true);
@@ -301,6 +303,26 @@ public class ThanhToanUI extends JPanel {
 		for (String p : phim) {
 
 			JButton btn = new JButton(p);
+			if ("⌫".equals(p)) {
+				btn.setText("");
+				btn.setToolTipText("Xóa chữ số cuối");
+				btn.getAccessibleContext().setAccessibleName("Xóa chữ số cuối");
+				btn.setIcon(new javax.swing.Icon() {
+					public int getIconWidth() { return 26; }
+					public int getIconHeight() { return 20; }
+					public void paintIcon(java.awt.Component c, java.awt.Graphics g, int x, int y) {
+						var pen = (java.awt.Graphics2D) g.create();
+						pen.translate(x,y);
+						pen.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+						pen.setColor(c.getForeground());
+						pen.setStroke(new java.awt.BasicStroke(2));
+						pen.drawPolygon(new int[]{2,9,24,24,9},new int[]{10,3,3,17,17},5);
+						pen.drawLine(12,7,18,13);
+						pen.drawLine(18,7,12,13);
+						pen.dispose();
+					}
+				});
+			}
 			btn.setFont(new Font("Arial", Font.BOLD, 22));
 			btn.setFocusPainted(false);
 			btn.setBackground(Color.WHITE);
@@ -340,7 +362,7 @@ public class ThanhToanUI extends JPanel {
 
 		for (long tien : danhSach) {
 
-			JButton btn = new JButton(dinhDangTien.format(tien) + " đ");
+			JButton btn = new JButton(dinhDangTien.format(tien) + " VNĐ");
 
 			btn.setFont(new Font("Arial", Font.BOLD, 13));
 			btn.setBackground(new Color(255, 245, 215));
@@ -362,7 +384,7 @@ public class ThanhToanUI extends JPanel {
 
 	private JPanel taoPanelChuyenKhoan() {
 
-		JPanel panel = new JPanel(new GridLayout(1, 2, 15, 0));
+		JPanel panel = CuaSoHoaDon.luoiCoGian(2, 12, 650);
 		panel.setOpaque(false);
 
 		// QR
@@ -396,7 +418,7 @@ public class ThanhToanUI extends JPanel {
 		themThongTin(bankCard, "Chủ tài khoản", TEN_TAI_KHOAN);
 
 		JLabel lblAmount = taoLabel("SỐ TIỀN CẦN CHUYỂN", 13, true);
-		JLabel lblAmountValue = taoLabel(dinhDangTien.format(tongTien) + " đ", 24, true);
+		JLabel lblAmountValue = taoLabel(dinhDangTien.format(tongTien) + " VNĐ", 24, true);
 		lblAmountValue.setForeground(DO);
 
 		bankCard.add(Box.createVerticalStrut(15));
@@ -478,7 +500,24 @@ public class ThanhToanUI extends JPanel {
 		txtTienKhachDua.requestFocusInWindow();
 	}
 
-	private final class BoLocTienMat extends DocumentFilter {
+	static void ganBoLocTien(JTextField oNhap, java.util.function.BooleanSupplier nhomHangNghin) {
+		((AbstractDocument) oNhap.getDocument()).setDocumentFilter(new BoLocTienMat(oNhap, nhomHangNghin));
+		oNhap.setText(oNhap.getText());
+	}
+
+	static BigDecimal docSoTien(String text) {
+		return new BigDecimal(text.replace(",", "").strip());
+	}
+
+	private static final class BoLocTienMat extends DocumentFilter {
+		private final JTextField oNhap;
+		private final java.util.function.BooleanSupplier nhomHangNghin;
+
+		BoLocTienMat(JTextField oNhap, java.util.function.BooleanSupplier nhomHangNghin) {
+			this.oNhap = oNhap;
+			this.nhomHangNghin = nhomHangNghin;
+		}
+
 		@Override
 		public void insertString(FilterBypass fb, int offset, String text, AttributeSet attr)
 				throws BadLocationException {
@@ -494,6 +533,10 @@ public class ThanhToanUI extends JPanel {
 		public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attr)
 				throws BadLocationException {
 			String cu = fb.getDocument().getText(0, fb.getDocument().getLength());
+			if (text != null && text.equals(oNhap.getClientProperty("hint")) && offset == 0 && length == cu.length()) {
+				fb.replace(0, cu.length(), text, attr);
+				return;
+			}
 			String soCu = cu.replace(",", "");
 			int dau = cu.substring(0, offset).replace(",", "").length();
 			int cuoi = cu.substring(0, offset + length).replace(",", "").length();
@@ -501,8 +544,8 @@ public class ThanhToanUI extends JPanel {
 
 			// Backspace/Delete cạnh dấu phẩy sẽ xóa chữ số kế bên dấu.
 			if (length == 1 && chen.isEmpty() && cu.charAt(offset) == ','
-					&& txtTienKhachDua.getSelectionStart() == txtTienKhachDua.getSelectionEnd()) {
-				if (txtTienKhachDua.getCaretPosition() > offset)
+					&& oNhap.getSelectionStart() == oNhap.getSelectionEnd()) {
+				if (oNhap.getCaretPosition() > offset)
 					dau--;
 				else
 					cuoi++;
@@ -514,7 +557,8 @@ public class ThanhToanUI extends JPanel {
 			int dauCham = soMoi.indexOf('.');
 			String phanNguyen = dauCham < 0 ? soMoi : soMoi.substring(0, dauCham);
 			String phanLe = dauCham < 0 ? "" : soMoi.substring(dauCham);
-			String hienThi = phanNguyen.replaceAll("(?<=\\d)(?=(?:\\d{3})+$)", ",") + phanLe;
+			String hienThi = nhomHangNghin.getAsBoolean()
+					? phanNguyen.replaceAll("(?<=\\d)(?=(?:\\d{3})+$)", ",") + phanLe : soMoi;
 
 			int soKyTuTruocConTro = dau + chen.length();
 			int viTri = 0;
@@ -525,8 +569,8 @@ public class ThanhToanUI extends JPanel {
 			fb.replace(0, cu.length(), hienThi, attr);
 			int viTriMoi = viTri;
 			SwingUtilities.invokeLater(() -> {
-				if (hienThi.equals(txtTienKhachDua.getText())) {
-					txtTienKhachDua.setCaretPosition(viTriMoi);
+				if (hienThi.equals(oNhap.getText())) {
+					oNhap.setCaretPosition(viTriMoi);
 				}
 			});
 		}
@@ -536,7 +580,7 @@ public class ThanhToanUI extends JPanel {
 		String s = txtTienKhachDua.getText().replace(",", "").trim();
 		if (!s.matches("[0-9]{1,16}(\\.[0-9]{1,2})?"))
 			return BigDecimal.valueOf(-1);
-		return new BigDecimal(s);
+		return docSoTien(s);
 	}
 
 	private void capNhatTienThua() {
@@ -545,7 +589,7 @@ public class ThanhToanUI extends JPanel {
 
 		if (tienDua.compareTo(tongTien) >= 0) {
 
-			lblTienThua.setText(dinhDangTien.format(tienDua.subtract(tongTien)) + " đ");
+			lblTienThua.setText(dinhDangTien.format(HoaDon.tinhTienThua(tienDua, tongTien)) + " VNĐ");
 
 			lblTienThua.setForeground(XANH);
 			lblTrangThaiTienMat.setText("Đã đủ tiền thanh toán");
@@ -554,7 +598,7 @@ public class ThanhToanUI extends JPanel {
 		} else {
 
 			lblTienThua.setText(
-					"Còn thiếu: " + dinhDangTien.format(tongTien.subtract(tienDua.max(BigDecimal.ZERO))) + " đ");
+					"Còn thiếu: " + dinhDangTien.format(HoaDon.tinhTienThua(tienDua.max(BigDecimal.ZERO), tongTien).negate()) + " VNĐ");
 
 			lblTienThua.setForeground(DO);
 			lblTrangThaiTienMat.setText("Chưa đủ tiền thanh toán");
@@ -623,9 +667,9 @@ public class ThanhToanUI extends JPanel {
 			}
 
 			int chon = JOptionPane.showConfirmDialog(this,
-					"Tổng thanh toán: " + dinhDangTien.format(tongTien) + " đ\n" + "Khách đưa: "
-							+ dinhDangTien.format(tienDua) + " đ\n" + "Tiền thừa: "
-							+ dinhDangTien.format(tienDua.subtract(tongTien)) + " đ\n\nXác nhận hoàn tất thanh toán?",
+					"Tổng thanh toán: " + dinhDangTien.format(tongTien) + " VNĐ\n" + "Khách đưa: "
+							+ dinhDangTien.format(tienDua) + " VNĐ\n" + "Tiền thừa: "
+							+ dinhDangTien.format(HoaDon.tinhTienThua(tienDua, tongTien)) + " VNĐ\n\nXác nhận hoàn tất thanh toán?",
 					"Xác nhận thanh toán", JOptionPane.YES_NO_OPTION);
 
 			if (chon != JOptionPane.YES_OPTION)
@@ -635,7 +679,7 @@ public class ThanhToanUI extends JPanel {
 
 			int chon = JOptionPane.showConfirmDialog(this,
 					"Bạn đã kiểm tra tài khoản ngân hàng và xác nhận " + "đã nhận đủ " + dinhDangTien.format(tongTien)
-							+ " đ chưa?\n\n" + "Xác nhận hoàn tất thanh toán?",
+							+ " VNĐ chưa?\n\n" + "Xác nhận hoàn tất thanh toán?",
 					"Xác nhận chuyển khoản", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
 
 			if (chon != JOptionPane.YES_OPTION)
