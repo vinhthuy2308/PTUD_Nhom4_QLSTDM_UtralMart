@@ -1,7 +1,7 @@
 package Entity;
 
 public enum VaiTro {
-	QUAN_LY("Quản lý"), NHAN_VIEN("Nhân viên"), CSKH("Chăm sóc");
+	QUAN_LY("Quản lý"), NHAN_VIEN("Bán hàng"), CSKH("Chăm sóc");
 
 	private final String tenHienThi;
 
@@ -21,7 +21,7 @@ public enum VaiTro {
 			return QUAN_LY;
 		if ("NHAN_VIEN_CSKH".equalsIgnoreCase(role))
 			return CSKH;
-		if ("NHAN_VIEN_BAN_HANG".equalsIgnoreCase(role))
+		if ("NHAN_VIEN_BAN_HANG".equalsIgnoreCase(role) || "Nhân viên".equalsIgnoreCase(role))
 			return NHAN_VIEN;
 		for (VaiTro item : values()) {
 			if (item.name().equalsIgnoreCase(role) || item.tenHienThi.equalsIgnoreCase(role))

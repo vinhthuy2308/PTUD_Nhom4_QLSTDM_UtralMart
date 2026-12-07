@@ -33,17 +33,27 @@ public final class PhienDangNhap {
 		String q = quyen.trim().toUpperCase(java.util.Locale.ROOT);
 		if (vaiTro == VaiTro.QUAN_LY)
 			return true;
-		// Tạo/sửa/xóa dữ liệu danh mục, nhân viên, ưu đãi và sản phẩm chỉ dành cho quản
-		// lý.
-		if (q.endsWith("_SUA") || q.endsWith("_XOA") || q.equals("QUAN_LY"))
-			return false;
-		if (vaiTro == VaiTro.NHAN_VIEN) {
-			return q.startsWith("HOA_DON") || q.equals("SAN_PHAM_XEM") || q.equals("KHACH_HANG_TRA_CUU");
-		}
-		if (vaiTro == VaiTro.CSKH) {
-			return q.startsWith("HOA_DON") || q.startsWith("DOI_TRA") || q.startsWith("KHACH_HANG");
-		}
-		return false;
+		return switch (q) {
+		case "HOA_DON_XEM", "KHACH_HANG_TRA_CUU", "KHACH_HANG_THEM" -> vaiTro == VaiTro.NHAN_VIEN || vaiTro == VaiTro.CSKH;
+		case "HOA_DON_TAO", "HOA_DON_COC", "SAN_PHAM_XEM" -> vaiTro == VaiTro.NHAN_VIEN;
+		case "DOI_TRA", "KHACH_HANG_SUA", "HOA_DON_XEM_LIEN_CA" -> vaiTro == VaiTro.CSKH;
+		default -> false;
+		};
+	}
+
+	public static void yeuCau(String quyen) {
+		if (!coQuyen(quyen)) throw new SecurityException("Tài khoản không có quyền thực hiện thao tác này.");
+	}
+
+	public static boolean duocMoTrang(String trang) {
+		if (coQuyenQuanLy()) return true;
+		return switch (trang) {
+		case "Trang chủ", "Hóa đơn" -> coQuyen("HOA_DON_XEM");
+		case "Khách hàng" -> coQuyen("KHACH_HANG_TRA_CUU");
+		case "Đổi Trả" -> coQuyen("DOI_TRA");
+		case "Lập hóa đơn", "Tạo hóa đơn" -> coQuyen("HOA_DON_TAO");
+		default -> false;
+		};
 	}
 
 	public static synchronized void dangXuat() {
