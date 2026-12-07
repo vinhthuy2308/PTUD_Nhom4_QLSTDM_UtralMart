@@ -1,12 +1,23 @@
 package Entity;
 
 public class NhaCungCap {
-	private String maNCC, tenNCC, soDienThoai, diaChi;
+	private String maNCC;
+	private String tenNCC;
+	private String soDienThoai;
+	private String diaChi;
+
+	private boolean dangHopTac;
+
+	public boolean isDangHopTac() { return dangHopTac; }
+
+	public void setDangHopTac(boolean value) { dangHopTac = value; }
 
 	public NhaCungCap() {
+		this.dangHopTac = true;
 	}
 
 	public NhaCungCap(String ma, String ten, String sdt, String dc) {
+		this();
 		maNCC = ma;
 		tenNCC = ten;
 		soDienThoai = sdt;

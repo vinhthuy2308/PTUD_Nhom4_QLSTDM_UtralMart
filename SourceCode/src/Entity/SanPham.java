@@ -3,9 +3,12 @@ package Entity;
 import java.math.BigDecimal;
 
 public class SanPham {
-	private String maSP, tenSP, thongSoKyThuat;
+	private String maSP;
+	private String tenSP;
+	private String thongSoKyThuat;
 	private String duongDanAnh;
-	private BigDecimal donGiaNhap, giaBan;
+	private BigDecimal donGiaNhap;
+	private BigDecimal giaBan;
 	private int soLuongTon;
 	private boolean trangThaiSanPham;
 	private DanhMucSanPham danhMuc;

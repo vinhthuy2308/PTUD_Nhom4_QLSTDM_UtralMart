@@ -96,8 +96,8 @@ public class SanPhamDAO {
 
 	public boolean them(SanPham sanPham) throws SQLException {
 		String sql = "INSERT INTO dbo.SanPham " + "(tenSP, donGiaNhap, soLuongTon, thongSoKyThuat, "
-				+ "trangThaiSanPham, giaBan, maDM, maNCC, duongDanAnh, maSP) "
-				+ "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+				+ "trangThaiSanPham, giaBan, maDM, maNCC, duongDanAnh, quanLySerial, maSP) "
+				+ "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
 		try (PreparedStatement ps = Connect.layKetNoi().prepareStatement(sql)) {
 			ganThamSoLuu(ps, sanPham);
@@ -108,7 +108,7 @@ public class SanPhamDAO {
 	public boolean capNhat(SanPham sanPham) throws SQLException {
 		String sql = "UPDATE dbo.SanPham " + "SET tenSP = ?, donGiaNhap = ?, soLuongTon = ?, "
 				+ "thongSoKyThuat = ?, trangThaiSanPham = ?, giaBan = ?, "
-				+ "maDM = ?, maNCC = ?, duongDanAnh = ? WHERE maSP = ?";
+				+ "maDM = ?, maNCC = ?, duongDanAnh = ?, quanLySerial = ? WHERE maSP = ?";
 
 		try (PreparedStatement ps = Connect.layKetNoi().prepareStatement(sql)) {
 			ganThamSoLuu(ps, sanPham);
@@ -126,7 +126,8 @@ public class SanPhamDAO {
 		ps.setString(7, sanPham.getMaDM());
 		ps.setString(8, sanPham.getMaNCC());
 		ps.setNString(9, sanPham.getDuongDanAnh());
-		ps.setString(10, sanPham.getMaSP());
+		ps.setBoolean(10, sanPham.isQuanLySerial());
+		ps.setString(11, sanPham.getMaSP());
 	}
 
 	public boolean kiemTraTon(String maSP, int soLuong) throws SQLException {
