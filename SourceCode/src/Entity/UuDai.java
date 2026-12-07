@@ -4,13 +4,15 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public class UuDai {
-	private PhamViUuDai phamVi = PhamViUuDai.HOA_DON;
-    private BigDecimal giamToiDa = BigDecimal.ZERO;
-    private int soLuongToiThieu = 1, luotToiDaMoiKhach;
-    private boolean choKetHop, khongGioiHanLuot;
-    private java.util.List<SanPham> sanPhamApDung = java.util.List.of();
-    private java.util.List<DanhMucSanPham> danhMucApDung = java.util.List.of();
-    private java.util.Set<HANGTHE> hangTheApDung = java.util.Set.of();
+	private PhamViUuDai phamVi;
+    private BigDecimal giamToiDa;
+    private int soLuongToiThieu;
+    private int luotToiDaMoiKhach;
+    private boolean choKetHop;
+    private boolean khongGioiHanLuot;
+    private java.util.List<SanPham> sanPhamApDung;
+    private java.util.List<DanhMucSanPham> danhMucApDung;
+    private java.util.Set<HANGTHE> hangTheApDung;
     private String maUD;
 	private String tenUD;
 	private LoaiUuDai loaiUuDai;
@@ -25,6 +27,12 @@ public class UuDai {
 	private String moTa;
 
 	public UuDai() {
+		this.phamVi = PhamViUuDai.HOA_DON;
+		this.giamToiDa = BigDecimal.ZERO;
+		this.soLuongToiThieu = 1;
+		this.sanPhamApDung = java.util.List.of();
+		this.danhMucApDung = java.util.List.of();
+		this.hangTheApDung = java.util.Set.of();
 		loaiUuDai = LoaiUuDai.GIAM_PHAN_TRAM;
 		giaTriHoaDonToiThieu = BigDecimal.ZERO;
 		trangThai = TrangThaiUuDai.HOAT_DONG;
@@ -33,6 +41,7 @@ public class UuDai {
 	public UuDai(String maUD, String tenUD, LoaiUuDai loaiUuDai, BigDecimal giaTri, LocalDateTime ngayBD,
 			LocalDateTime ngayKT, BigDecimal giaTriHoaDonToiThieu, boolean chiDanhChoThanhVien, int tongSoLuong,
 			int soLuotDaDung, TrangThaiUuDai trangThai, String moTa) {
+		this();
 		this.maUD = maUD;
 		this.tenUD = tenUD;
 		this.loaiUuDai = loaiUuDai;
