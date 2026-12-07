@@ -28,21 +28,21 @@ public class KhachHangUI extends JPanel {
 
 	private final KhachHangController controller;
 	private final JTextField search = input(25);
-	private final JCheckBox[] ranks = { check("Đồng"), check("Bạc"), check("Vàng"), check("Kim cương") };
-	private final JCheckBox[] ranges = { check("0–100 điểm"), check("101–300 điểm"), check("Trên 300 điểm") };
+	private final JCheckBox allRanks = check("Tất cả");
+	private final JCheckBox[] ranks = { check("Đồng (0–499 điểm)"), check("Bạc (500–999 điểm)"),
+			check("Vàng (1.000–4.999 điểm)"), check("Kim cương (từ 5.000 điểm)") };
 	private final HANGTHE[] rankValues = { HANGTHE.DONG, HANGTHE.BAC, HANGTHE.VANG, HANGTHE.KIMCUONG };
 	private final Set<HANGTHE> appliedRanks = EnumSet.noneOf(HANGTHE.class);
-	private final Set<Integer> appliedRanges = new HashSet<>();
 	private final JLabel filterStatus = label("Đang áp dụng: 0 điều kiện lọc", 13, false);
 	private final JLabel resultStatus = label("Đang tải khách hàng…", 13, false);
 	private final JButton clear = button("Xóa lọc", false);
 	private final JButton add = button("+  Thêm khách hàng", true), reload = button("Tải lại", false);
 
 	private final DefaultTableModel model = new DefaultTableModel(
-			new String[] { "Mã KH", "Họ tên", "Địa chỉ", "Hạng thẻ", "Điểm", "Số điện thoại", "Thao tác" }, 0) {
+			new String[] { "Mã KH", "Họ tên", "Địa chỉ", "Hạng thẻ", "Điểm", "Số điện thoại" }, 0) {
 		@Override
 		public boolean isCellEditable(int row, int col) {
-			return col == 6;
+			return false;
 		}
 
 		@Override
@@ -50,6 +50,7 @@ public class KhachHangUI extends JPanel {
 			return col == 4 ? Integer.class : Object.class;
 		}
 	};
+	private final JButton view = button("Xem khách hàng", false), edit = button("Sửa khách hàng", false);
 	private final JTable table = new JTable(model);
 	private JScrollPane resultScroll;
 	private List<KhachHang> all = new ArrayList<>(), visible = new ArrayList<>();
@@ -82,16 +83,20 @@ public class KhachHangUI extends JPanel {
 		});
 		for (JCheckBox check : ranks)
 			check.addActionListener(e -> applyFilters());
-		for (JCheckBox check : ranges)
-			check.addActionListener(e -> applyFilters());
+		allRanks.addActionListener(e -> {
+			for (JCheckBox rank : ranks)
+				rank.setSelected(allRanks.isSelected());
+			applyFilters();
+		});
+
 		clear.addActionListener(e -> clearFilters());
 		reload.addActionListener(e -> taiDanhSach());
-		add.addActionListener(e -> openForm(null));
+		add.addActionListener(e -> openForm(null, false));
 		taiDanhSach();
 	}
 
 	private JPanel buildTop() {
-		JPanel p = transparent(new BorderLayout(0, 20));
+		JPanel p = transparent(new BorderLayout(0, 10));
 		p.setOpaque(true);
 		p.setBackground(Color.WHITE);
 		p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(GiaoDienChung.BORDER),
@@ -100,20 +105,23 @@ public class KhachHangUI extends JPanel {
 		search.getAccessibleContext().setAccessibleName("Tìm theo mã, tên hoặc số điện thoại");
 		p.add(searchRow, BorderLayout.NORTH);
 
-		JPanel filters = transparent(new BorderLayout(0, 12));
-		filters.add(label("Bộ lọc", 21, true), BorderLayout.NORTH);
-		JPanel groups = transparent(new GridLayout(1, 3, 22, 0));
-		groups.add(checkGroup("Hạng thẻ", ranks));
-		groups.add(checkGroup("Điểm tích lũy", ranges));
-		filters.add(groups, BorderLayout.CENTER);
-		JPanel footer = transparent(new BorderLayout(12, 0));
-		filterStatus.setForeground(MUTED);
-		footer.add(filterStatus, BorderLayout.CENTER);
-		JPanel actions = transparent(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+		JPanel filters = transparent(new BorderLayout(0, 4));
+		JPanel header = transparent(new BorderLayout(8, 0));
+		JPanel title = transparent(new FlowLayout(FlowLayout.LEFT, 8, 0));
+		title.add(label("Hạng thẻ", 16, true));
+		title.add(allRanks);
+		header.add(title, BorderLayout.CENTER);
+		JPanel actions = transparent(new FlowLayout(FlowLayout.RIGHT, 6, 0));
 		actions.add(reload);
 		actions.add(clear);
-		footer.add(actions, BorderLayout.EAST);
-		filters.add(footer, BorderLayout.SOUTH);
+		header.add(actions, BorderLayout.EAST);
+		filters.add(header, BorderLayout.NORTH);
+		JPanel options = transparent(new GridLayout(0, 2, 12, 2));
+		for (JCheckBox rank : ranks)
+			options.add(rank);
+		filters.add(options, BorderLayout.CENTER);
+		filterStatus.setForeground(MUTED);
+		filters.add(filterStatus, BorderLayout.SOUTH);
 		p.add(filters, BorderLayout.CENTER);
 		return p;
 	}
@@ -122,7 +130,15 @@ public class KhachHangUI extends JPanel {
 		JPanel p = transparent(new BorderLayout(0, 16));
 		JPanel heading = transparent(new BorderLayout(12, 0));
 		heading.add(label("Quản lý khách hàng", 27, true), BorderLayout.CENTER);
-		heading.add(add, BorderLayout.EAST);
+		JPanel actions = transparent(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+		actions.add(view);
+		if (Util.PhienDangNhap.coQuyen("KHACH_HANG_SUA")) actions.add(edit);
+		actions.add(add);
+		heading.add(actions, BorderLayout.EAST);
+		view.addActionListener(e -> showRow(table.getSelectedRow(), true));
+		edit.addActionListener(e -> showRow(table.getSelectedRow(), false));
+		table.getSelectionModel().addListSelectionListener(e -> updateActions());
+		updateActions();
 		p.add(heading, BorderLayout.NORTH);
 
 		table.setFont(new Font("Segoe UI", Font.PLAIN, 13));
@@ -160,17 +176,15 @@ public class KhachHangUI extends JPanel {
 		};
 		table.setDefaultRenderer(Object.class, rows);
 		table.setDefaultRenderer(Integer.class, rows);
-		int[] widths = { 125, 180, 230, 105, 65, 135, 90 };
+		int[] widths = { 125, 180, 230, 105, 65, 135 };
 		for (int i = 0; i < widths.length; i++)
 			table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
-		table.getColumnModel().getColumn(6).setCellRenderer(new DetailRenderer());
-		table.getColumnModel().getColumn(6).setCellEditor(new DetailEditor());
 		table.addMouseListener(new MouseAdapter() {
 			@Override
 			public void mouseClicked(MouseEvent e) {
 				int row = table.rowAtPoint(e.getPoint());
 				if (!busy && e.getClickCount() == 2 && row >= 0)
-					showRow(row);
+					showRow(row, true);
 			}
 		});
 		resultScroll = new JScrollPane(table);
@@ -197,30 +211,25 @@ public class KhachHangUI extends JPanel {
 
 	private void applyFilters() {
 		appliedRanks.clear();
-		appliedRanges.clear();
 		for (int i = 0; i < ranks.length; i++)
 			if (ranks[i].isSelected())
 				appliedRanks.add(rankValues[i]);
-		for (int i = 0; i < ranges.length; i++)
-			if (ranges[i].isSelected())
-				appliedRanges.add(i);
+
+		allRanks.setSelected(appliedRanks.size() == ranks.length);
 		filter();
 	}
 
 	private void clearFilters() {
 		for (JCheckBox c : ranks)
 			c.setSelected(false);
-		for (JCheckBox c : ranges)
-			c.setSelected(false);
-		appliedRanks.clear();
-		appliedRanges.clear();
+
 		search.setText("");
-		filter();
+		applyFilters();
 	}
 
 	private void filter() {
 		String q = normalize(search.getText());
-		boolean hasCriteria = !q.isEmpty() || !appliedRanks.isEmpty() || !appliedRanges.isEmpty();
+		boolean hasCriteria = !q.isEmpty() || !appliedRanks.isEmpty();
 		resultScroll.setVisible(hasCriteria);
 		resultStatus.setVisible(hasCriteria);
 		if (table.isEditing())
@@ -233,31 +242,30 @@ public class KhachHangUI extends JPanel {
 				continue;
 			if (!appliedRanks.isEmpty() && !appliedRanks.contains(kh.getHangThe()))
 				continue;
-			int diem = kh.getDiemTichLuy(), range = diem <= 100 ? 0 : diem <= 300 ? 1 : 2;
-			if (!appliedRanges.isEmpty() && !appliedRanges.contains(range))
-				continue;
+
 			visible.add(kh);
 			model.addRow(new Object[] { kh.getMaKH(), kh.getHoTen(), kh.getDiaChi(), rankName(kh.getHangThe()),
-					kh.getDiemTichLuy(), kh.getSoDienThoai(), "Chi tiết" });
+					kh.getDiemTichLuy(), kh.getSoDienThoai() });
 		}
-		filterStatus.setText("Đang áp dụng: " + (appliedRanks.size() + appliedRanges.size()) + " điều kiện lọc");
+		filterStatus.setText(allRanks.isSelected() ? "Đang hiển thị mọi hạng thẻ"
+				: "Đã chọn " + appliedRanks.size() + " hạng thẻ");
 		resultStatus.setText("Hiển thị " + visible.size() + " / " + all.size() + " khách hàng"
-				+ (visible.isEmpty() ? " · Không có kết quả phù hợp" : " · Chọn Chi tiết để xem hoặc cập nhật"));
+				+ (visible.isEmpty() ? " · Không có kết quả phù hợp" : " · Nhấp đúp vào một dòng để xem thông tin"));
 		revalidate();
 		repaint();
 	}
 
-	private void showRow(int viewRow) {
-		if (busy)
+	private void showRow(int viewRow, boolean readOnly) {
+		if (busy || viewRow < 0)
 			return;
 		int row = table.convertRowIndexToModel(viewRow);
 		if (row >= 0 && row < visible.size())
-			openForm(visible.get(row));
+			openForm(visible.get(row), readOnly);
 	}
 
-	private void openForm(KhachHang old) {
+	private void openForm(KhachHang old, boolean readOnly) {
 		JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this),
-				old == null ? "Thêm khách hàng" : "Chi tiết khách hàng", Dialog.ModalityType.APPLICATION_MODAL);
+				old == null ? "Thêm khách hàng" : readOnly ? "Chi tiết khách hàng" : "Sửa khách hàng", Dialog.ModalityType.APPLICATION_MODAL);
 		JPanel content = new JPanel(new BorderLayout(0, 18));
 		content.setBackground(Color.WHITE);
 		content.setBorder(new EmptyBorder(24, 24, 24, 24));
@@ -266,7 +274,7 @@ public class KhachHangUI extends JPanel {
 		JTextField id = input(22), name = input(22), phone = input(22), address = input(22);
 		id.setEditable(false);
 		id.setText("");
-		id.setToolTipText("Mã lấy từ dữ liệu sau khi nhập SĐT; ví dụ KH33440006");
+		id.setToolTipText("Mã dự kiến sau khi nhập SĐT, ví dụ KH33440001. Mã chính thức được cấp khi lưu.");
 		if (old != null) {
 			id.setText(old.getMaKH());
 			id.setEditable(false);
@@ -290,7 +298,11 @@ public class KhachHangUI extends JPanel {
 		JButton cancel = button("Đóng", false), save = button(old == null ? "Lưu khách hàng" : "Lưu thay đổi", true);
 		cancel.addActionListener(e -> dialog.dispose());
 		actions.add(cancel);
-		actions.add(save);
+		if (readOnly) {
+			name.setEditable(false);
+			phone.setEditable(false);
+			address.setEditable(false);
+		} else actions.add(save);
 		footer.add(actions, BorderLayout.SOUTH);
 		if (old == null)
 			ganTaoMaKhachHang(dialog, id, phone, save, note);
@@ -312,13 +324,7 @@ public class KhachHangUI extends JPanel {
 			}, maDaLuu -> {
 				id.setText(maDaLuu);
 				dialog.dispose();
-				search.setText("");
-				for (JCheckBox c : ranks)
-					c.setSelected(false);
-				for (JCheckBox c : ranges)
-					c.setSelected(false);
-				appliedRanks.clear();
-				appliedRanges.clear();
+				clearFilters();
 				taiDanhSach();
 				JOptionPane.showMessageDialog(this, "Đã lưu khách hàng " + maDaLuu + ".");
 			}, () -> {
@@ -446,59 +452,23 @@ public class KhachHangUI extends JPanel {
 
 	private void setBusy(boolean value) {
 		busy = value;
+		updateActions();
 		search.setEnabled(!value);
 		table.setEnabled(!value);
 		add.setEnabled(!value);
 		reload.setEnabled(!value);
 		clear.setEnabled(!value);
+		allRanks.setEnabled(!value);
 		for (JCheckBox c : ranks)
 			c.setEnabled(!value);
-		for (JCheckBox c : ranges)
-			c.setEnabled(!value);
+
 		setCursor(Cursor.getPredefinedCursor(value ? Cursor.WAIT_CURSOR : Cursor.DEFAULT_CURSOR));
 	}
 
-	private class DetailEditor extends AbstractCellEditor implements TableCellEditor {
-		private final JButton detail = detailButton();
-		private int selectedRow;
-
-		DetailEditor() {
-			detail.addActionListener(e -> {
-				int row = selectedRow;
-				fireEditingStopped();
-				showRow(row);
-			});
-		}
-
-		@Override
-		public Object getCellEditorValue() {
-			return "Chi tiết";
-		}
-
-		@Override
-		public Component getTableCellEditorComponent(JTable t, Object v, boolean s, int row, int col) {
-			selectedRow = row;
-			return detail;
-		}
-	}
-
-	private static class DetailRenderer implements TableCellRenderer {
-		private final JButton detail = detailButton();
-
-		@Override
-		public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int row, int col) {
-			detail.setEnabled(t.isEnabled());
-			detail.setBackground(
-					s ? t.getSelectionBackground() : row % 2 == 0 ? Color.WHITE : GiaoDienChung.ROW_ALTERNATE);
-			return detail;
-		}
-	}
-
-	private static JButton detailButton() {
-		JButton b = button("Chi tiết", false);
-		b.setForeground(new Color(67, 88, 220));
-		b.setBorderPainted(false);
-		return b;
+	private void updateActions() {
+		boolean selected = !busy && table.getSelectedRow() >= 0;
+		view.setEnabled(selected);
+		edit.setEnabled(selected);
 	}
 
 	private static void addField(JPanel p, String title, JComponent field) {
@@ -509,18 +479,6 @@ public class KhachHangUI extends JPanel {
 	private static JPanel transparent(LayoutManager layout) {
 		JPanel p = new JPanel(layout);
 		p.setOpaque(false);
-		return p;
-	}
-
-	private static JPanel checkGroup(String title, JCheckBox[] values) {
-		JPanel p = transparent(new BorderLayout(0, 8));
-		p.add(label(title, 13, true), BorderLayout.NORTH);
-		JPanel list = transparent(new GridLayout(0, 1, 0, 4));
-		for (JCheckBox c : values)
-			list.add(c);
-		JPanel align = transparent(new BorderLayout());
-		align.add(list, BorderLayout.NORTH);
-		p.add(align, BorderLayout.CENTER);
 		return p;
 	}
 
