@@ -8,20 +8,28 @@ import java.util.Objects;
 public class ChiTietHoaDon {
     private UuDai uuDaiSanPham;
     private HoaDon hoaDon;
-    private List<String> dsSerial = List.of();
+    private List<String> dsSerial;
     private SanPham sanPham;
     private int soLuong;
-    private BigDecimal donGia = BigDecimal.ZERO;
-    private BigDecimal phanTramThue = BigDecimal.ZERO;
+    private BigDecimal donGia;
+    private BigDecimal phanTramThue;
     // Thuộc tính dẫn xuất: không nhận trong constructor/setter có tham số.
-    private BigDecimal thanhTien = BigDecimal.ZERO;
-    private BigDecimal tienThue = BigDecimal.ZERO;
-    private BigDecimal tienChietKhau = BigDecimal.ZERO;
+    private BigDecimal thanhTien;
+    private BigDecimal tienThue;
+    private BigDecimal tienChietKhau;
 
-    public ChiTietHoaDon() { }
+    public ChiTietHoaDon() {
+        this.dsSerial = List.of();
+        this.donGia = BigDecimal.ZERO;
+        this.phanTramThue = BigDecimal.ZERO;
+        this.thanhTien = BigDecimal.ZERO;
+        this.tienThue = BigDecimal.ZERO;
+        this.tienChietKhau = BigDecimal.ZERO;
+    }
 
     public ChiTietHoaDon(HoaDon hoaDon, SanPham sanPham, int soLuong,
             BigDecimal donGia, BigDecimal phanTramThue) {
+        this();
         this.hoaDon = hoaDon;
         this.sanPham = Objects.requireNonNull(sanPham, "Thiếu sản phẩm.");
         if (soLuong <= 0 || donGia == null || donGia.signum() < 0 || phanTramThue == null

@@ -217,7 +217,7 @@ public class HoaDonDAO {
 
 					ketQua.add(new HoaDonHienThi(rs.getString("maHD"),
 							ngayLap == null ? null : ngayLap.toLocalDateTime(), rs.getString("tenKhachHang"),
-							rs.getDouble("tongTruocGiam"), rs.getDouble("tienUuDai"), rs.getDouble("thanhTien"),
+							soTien(rs, "tongTruocGiam"), soTien(rs, "tienUuDai"), soTien(rs, "thanhTien"),
 							rs.getString("phuongThucHienThi"), rs.getString("trangThai")));
 				}
 			}

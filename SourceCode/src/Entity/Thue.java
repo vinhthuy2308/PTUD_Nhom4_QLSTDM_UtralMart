@@ -3,7 +3,8 @@ package Entity;
 import java.math.BigDecimal;
 
 public class Thue {
-	private String maThue, tenThue;
+	private String maThue;
+	private String tenThue;
 	private BigDecimal phanTram;
 
 	public Thue() {
