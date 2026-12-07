@@ -1,20 +1,21 @@
 package DTO;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 
 /** Dữ liệu chỉ dùng để hiển thị một dòng trong danh sách hóa đơn. */
 public class HoaDonHienThi {
 	private final String maHD;
 	private final LocalDateTime ngayLap;
 	private final String tenKhachHang;
-	private final double tongTruocGiam;
-	private final double tienUuDai;
-	private final double thanhTien;
+	private final BigDecimal tongTruocGiam;
+	private final BigDecimal tienUuDai;
+	private final BigDecimal thanhTien;
 	private final String phuongThucTT;
 	private final String trangThai;
 
-	public HoaDonHienThi(String maHD, LocalDateTime ngayLap, String tenKhachHang, double tongTruocGiam,
-			double tienUuDai, double thanhTien, String phuongThucTT, String trangThai) {
+	public HoaDonHienThi(String maHD, LocalDateTime ngayLap, String tenKhachHang, BigDecimal tongTruocGiam,
+			BigDecimal tienUuDai, BigDecimal thanhTien, String phuongThucTT, String trangThai) {
 		this.maHD = maHD;
 		this.ngayLap = ngayLap;
 		this.tenKhachHang = tenKhachHang;
@@ -37,15 +38,15 @@ public class HoaDonHienThi {
 		return tenKhachHang;
 	}
 
-	public double getTongTruocGiam() {
+	public BigDecimal getTongTruocGiam() {
 		return tongTruocGiam;
 	}
 
-	public double getTienUuDai() {
+	public BigDecimal getTienUuDai() {
 		return tienUuDai;
 	}
 
-	public double getThanhTien() {
+	public BigDecimal getThanhTien() {
 		return thanhTien;
 	}
 
