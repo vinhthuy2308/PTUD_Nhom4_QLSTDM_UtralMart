@@ -36,6 +36,8 @@ public class CaLamController {
 		kiemTraQuyenQuanLy();
 		if (maNV == null || maLoaiCa == null || ngay == null)
 			throw new IllegalArgumentException("Chọn nhân viên, ca làm và ngày trực.");
+		if (ngay.isBefore(LocalDate.now()))
+			throw new IllegalArgumentException("Không thể phân công ca cho ngày trong quá khứ.");
 		NhanVien nv = nhanVienDAO.timTheoMa(maNV);
 		if (nv == null)
 			throw new IllegalArgumentException("Không tìm thấy nhân viên.");
@@ -58,6 +60,8 @@ public class CaLamController {
 		if (maPhanCong == null || maNV == null || maLoaiCa == null || ngay == null)
 			throw new IllegalArgumentException("Chọn nhân viên, ca làm và ngày trực.");
 
+		if (ngay.isBefore(LocalDate.now()))
+			throw new IllegalArgumentException("Không thể phân công ca cho ngày trong quá khứ.");
 		NhanVien nv = nhanVienDAO.timTheoMa(maNV);
 		if (nv == null || !nv.isDangLam())
 			throw new IllegalArgumentException("Nhân viên không tồn tại hoặc đã nghỉ.");

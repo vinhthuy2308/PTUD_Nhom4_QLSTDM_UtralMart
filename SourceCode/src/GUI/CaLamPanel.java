@@ -66,6 +66,12 @@ public class CaLamPanel extends JPanel {
 		add(taoHeader(), BorderLayout.NORTH);
 		styleTable();
 		JScrollPane scroll = new JScrollPane(table);
+		scroll.getViewport().addComponentListener(new java.awt.event.ComponentAdapter() {
+			@Override
+			public void componentResized(java.awt.event.ComponentEvent event) {
+				SwingUtilities.invokeLater(CaLamPanel.this::canChieuCaoLich);
+			}
+		});
 		scroll.setBorder(BorderFactory.createLineBorder(new Color(225, 229, 234)));
 		add(scroll, BorderLayout.CENTER);
 		add(taoLegend(), BorderLayout.SOUTH);
@@ -120,8 +126,7 @@ public class CaLamPanel extends JPanel {
 		});
 		// Đọc dữ liệu mới khi trang Ca làm được mở lại trong CardLayout.
 		addHierarchyListener(event -> {
-			if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0
-					&& isShowing()) {
+			if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
 				lamMoiDuLieu(null);
 			}
 		});
@@ -334,9 +339,10 @@ public class CaLamPanel extends JPanel {
 
 	private void chuyenTuan(int amount) {
 		try {
-			weekStart = DatePickerDialog.docNgay(weekDate.getText()).with(DayOfWeek.MONDAY).plusWeeks(amount);
-		} catch (Exception ex) {
-			weekStart = weekStart.plusWeeks(amount);
+			weekStart = chuanHoaNgayCa(weekDate, "Ngày đầu tuần").with(DayOfWeek.MONDAY).plusWeeks(amount);
+		} catch (IllegalArgumentException ex) {
+			baoLoi(ex);
+			return;
 		}
 		weekDate.setText(DatePickerDialog.dinhDang(weekStart));
 		taiLich();
@@ -344,12 +350,11 @@ public class CaLamPanel extends JPanel {
 
 	private void doiNgay() {
 		try {
-			weekStart = DatePickerDialog.docNgay(weekDate.getText()).with(DayOfWeek.MONDAY);
+			weekStart = chuanHoaNgayCa(weekDate, "Ngày đầu tuần").with(DayOfWeek.MONDAY);
 			weekDate.setText(DatePickerDialog.dinhDang(weekStart));
 			taiLich();
 		} catch (Exception ex) {
-			JOptionPane.showMessageDialog(this, "Ngày phải theo dạng dd/MM/yyyy.", "Ngày không hợp lệ",
-					JOptionPane.WARNING_MESSAGE);
+			JOptionPane.showMessageDialog(this, ex.getMessage(), "Ngày không hợp lệ", JOptionPane.WARNING_MESSAGE);
 		}
 	}
 
@@ -447,7 +452,6 @@ public class CaLamPanel extends JPanel {
 		shifts.sort(Comparator.comparing(MauCaLam::getGioBatDau));
 		for (MauCaLam shift : shifts) {
 			Object[] row = new Object[8];
-			int maxAssignments = 0;
 			row[0] = tenCaLich(shift) + "\n" + shift.getGioBatDau().format(DateTimeFormatter.ofPattern("HH:mm")) + " - "
 					+ shift.getGioKetThuc().format(DateTimeFormatter.ofPattern("HH:mm"));
 			for (int dayIndex = 0; dayIndex < 7; dayIndex++) {
@@ -455,12 +459,37 @@ public class CaLamPanel extends JPanel {
 				List<String> labels = assignments.getOrDefault(shift.getMaLoaiCa(), Collections.emptyMap())
 						.getOrDefault(day, Collections.emptyList());
 				row[dayIndex + 1] = String.join("\n", labels);
-				maxAssignments = Math.max(maxAssignments, labels.size());
 			}
 			model.addRow(row);
-			table.setRowHeight(model.getRowCount() - 1, Math.max(90, 44 + maxAssignments * 36));
 		}
+		SwingUtilities.invokeLater(this::canChieuCaoLich);
 		table.getTableHeader().repaint();
+	}
+
+	private void canChieuCaoLich() {
+		if (!(table.getParent() instanceof JViewport viewport))
+			return;
+		int rows = table.getRowCount();
+		if (rows == 0 || viewport.getHeight() == 0 || table.getWidth() == 0)
+			return;
+		int available = viewport.getExtentSize().height;
+		for (int row = 0; row < rows; row++) {
+			int height = available / rows + (row < available % rows ? 1 : 0);
+			for (int column = 0; column < table.getColumnCount(); column++) {
+				JLabel label = (JLabel) table.prepareRenderer(table.getCellRenderer(row, column), row, column);
+				javax.swing.text.View html = (javax.swing.text.View) label
+						.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey);
+				if (html == null)
+					continue;
+				Insets insets = label.getInsets();
+				int width = table.getCellRect(row, column, false).width - insets.left - insets.right;
+				html.setSize(Math.max(1, width), 0);
+				int needed = (int) Math.ceil(html.getPreferredSpan(javax.swing.text.View.Y_AXIS));
+				height = Math.max(height, needed + insets.top + insets.bottom + table.getRowMargin() + 1);
+			}
+			if (table.getRowHeight(row) != height)
+				table.setRowHeight(row, height);
+		}
 	}
 
 	private void taiLaiTuanSauThayDoi() {
@@ -646,7 +675,7 @@ public class CaLamPanel extends JPanel {
 			JPanel form = taoFormPhanCa(employee, shift, date, dateError, "Chọn ca đã tạo.");
 
 			boolean confirmed = showValidatedDialog("Sửa phân ca", form, () -> {
-				String message = validateDate(date.getText());
+				String message = kiemTraNgayTruc(date);
 				showError(date, dateError, message);
 				String employeeMessage = employee.validateSelection();
 				employee.setError(employeeMessage);
@@ -762,7 +791,7 @@ public class CaLamPanel extends JPanel {
 			JPanel form = taoFormPhanCa(employee, shift, date, dateError, "Chọn ca đã được tạo.");
 
 			boolean confirmed = showValidatedDialog("Phân công ca", form, () -> {
-				String dateMessage = validateDate(date.getText());
+				String dateMessage = kiemTraNgayTruc(date);
 				showError(date, dateError, dateMessage);
 				String employeeMessage = employee.validateSelection();
 				employee.setError(employeeMessage);
@@ -1032,10 +1061,11 @@ public class CaLamPanel extends JPanel {
 		JPanel group = new JPanel();
 		group.setLayout(new BoxLayout(group, BoxLayout.Y_AXIS));
 		group.setOpaque(false);
-		JComponent input = hint.contains("dd/MM/yyyy")
-				? DatePickerDialog.taoONgay(this, field, field == weekDate ? this::doiNgay : () -> {
-				})
-				: field;
+		boolean laONgay = hint.contains("dd/MM/yyyy");
+		if (laONgay)
+			DatePickerDialog.tuChenGachNgay(field);
+		JComponent input = laONgay ? DatePickerDialog.taoONgay(this, field, field == weekDate ? this::doiNgay : () -> {
+		}) : field;
 		input.setAlignmentX(Component.LEFT_ALIGNMENT);
 		group.add(input);
 		group.add(noteLabel(hint));
@@ -1076,10 +1106,27 @@ public class CaLamPanel extends JPanel {
 
 	private String validateDate(String value) {
 		try {
-			DatePickerDialog.docNgay(value);
-			return "";
-		} catch (Exception ex) {
-			return "Nhập ngày theo dạng dd/MM/yyyy.";
+			String ten = "Ngày";
+			return DatePickerDialog.docNgayLoc(value, ten) == null ? "Vui lòng nhập ngày." : "";
+		} catch (IllegalArgumentException ex) {
+			return ex.getMessage();
+		}
+	}
+
+	private LocalDate chuanHoaNgayCa(JTextField oNgay, String ten) {
+		LocalDate ngay = DatePickerDialog.chuanHoaNgayLoc(oNgay, ten, thongBao -> JOptionPane.showMessageDialog(this,
+				thongBao, "Đã điều chỉnh ngày", JOptionPane.INFORMATION_MESSAGE));
+		if (ngay == null)
+			throw new IllegalArgumentException("Vui lòng nhập " + ten + ".");
+		return ngay;
+	}
+
+	private String kiemTraNgayTruc(JTextField oNgay) {
+		try {
+			LocalDate ngay = chuanHoaNgayCa(oNgay, "Ngày trực");
+			return ngay.isBefore(LocalDate.now()) ? "Ngày trực không được trước hôm nay." : "";
+		} catch (IllegalArgumentException ex) {
+			return ex.getMessage();
 		}
 	}
 
@@ -1099,7 +1146,8 @@ public class CaLamPanel extends JPanel {
 				int row, int column) {
 			JLabel cell = (JLabel) super.getTableCellRendererComponent(source, value, selected, focus, row, column);
 			cell.setHorizontalAlignment(SwingConstants.LEFT);
-			cell.setBorder(new EmptyBorder(3, 6, 3, 6));
+			cell.setVerticalAlignment(SwingConstants.TOP);
+			cell.setBorder(new EmptyBorder(6, 6, 6, 6));
 			cell.setForeground(INK);
 			cell.setFont(source.getFont());
 
