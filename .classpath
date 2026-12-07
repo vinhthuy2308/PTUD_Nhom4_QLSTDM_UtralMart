@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<classpath>
+	<classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER"/>
+	<classpathentry kind="src" path="SourceCode/src"/>
+	<classpathentry kind="lib" path="FileDongGoi/HeThongSieuThiDiemMayUltraMart.jar"/>
+	<classpathentry kind="lib" path="FileDongGoi/lib/sqljdbc42.jar"/>
+	<classpathentry kind="lib" path="SourceCode/lib/sqljdbc42.jar"/>
+	<classpathentry kind="output" path="SourceCode/bin"/>
+</classpath>
