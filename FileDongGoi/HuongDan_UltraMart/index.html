@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hướng dẫn sử dụng · UltraMart</title>
+<style>
+:root{font-family:"Segoe UI",system-ui,sans-serif;color:#182234;background:#fff;--line:#e4e8ee;--muted:#526075;--yellow:#ffd54e;--soft:#fff6d4}
+*{box-sizing:border-box}body{margin:0}a{color:inherit}button,input{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #985900;outline-offset:3px}
+header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:18px;min-height:70px;padding:12px 28px;border-bottom:1px solid var(--line);background:#fff}
+.brand{font-size:1.5rem;font-weight:800;letter-spacing:-.04em;color:#c64609;text-decoration:none}.site-name{padding-left:18px;border-left:1px solid #cbd2dc;font-weight:650}.search{position:relative;margin-left:auto;width:min(100%,350px)}.search input{width:100%;padding:10px 13px;border:1px solid #b9c3d0;border-radius:8px;color:inherit;background:#fafbfd}
+#results{position:absolute;top:100%;right:0;left:0;max-height:55vh;overflow:auto;margin-top:6px;border:1px solid var(--line);background:white;border-radius:9px;box-shadow:0 10px 30px #1822341a}#results a,#results span{display:block;padding:11px 14px;text-decoration:none}#results a:hover{background:var(--soft)}
+.layout{display:grid;grid-template-columns:245px minmax(0,1fr) 190px;max-width:1440px;margin:auto;min-height:calc(100vh - 70px)}nav{border-right:1px solid var(--line);padding:24px 14px}nav details{margin-bottom:9px}nav summary{cursor:pointer;font-weight:700;padding:10px 9px;border-radius:7px}nav details[open] summary{background:#f4f6f9}nav a{display:block;margin:5px 0 0 9px;padding:8px 10px;border-left:3px solid transparent;border-radius:5px;text-decoration:none;color:var(--muted)}nav a:hover,nav a[aria-current]{background:var(--soft);color:#182234}nav a[aria-current]{border-color:#d99000;font-weight:700}
+main{padding:34px clamp(20px,4vw,62px) 64px;min-width:0}.crumb,.role{color:var(--muted);margin:0 0 10px}.crumb{font-size:.9rem}h1{font-size:clamp(2rem,4vw,3rem);letter-spacing:-.04em;line-height:1.13;margin:0 0 12px}h2{font-size:1.16rem;margin:0}p{line-height:1.6}.steps{padding:0;margin:25px 0 0;list-style:none;counter-reset:step}.steps li{counter-increment:step;position:relative;padding:0 0 24px 41px;scroll-margin-top:115px}.steps li:before{content:counter(step);position:absolute;left:0;top:-2px;width:29px;height:29px;border-radius:50%;display:grid;place-items:center;font-weight:750;background:var(--yellow)}.steps p{margin:6px 0 0;color:#36455a}
+.toc{padding:34px 14px 0 0}.toc-inner{position:sticky;top:105px;border-left:1px solid var(--line);padding-left:16px}.toc a{display:block;margin:10px 0;color:var(--muted);text-decoration:none;font-size:.9rem}.toc a:hover{text-decoration:underline}.tip{border-left:3px solid #d99000;border-radius:5px;background:var(--soft);padding:12px 15px}
+.example{margin:15px 0 0}.example a{display:block;border:1px solid #d1d8e1;border-radius:9px;overflow:hidden;cursor:zoom-in}.example img{display:block;width:100%;height:auto}figcaption{font-size:.875rem;color:var(--muted);margin-top:7px}
+@media(max-width:1000px){.layout{grid-template-columns:215px minmax(0,1fr)}.toc{display:none}}
+@media(max-width:690px){header{flex-wrap:wrap;gap:10px;padding:11px 15px}.search{width:100%;margin:0}.layout{grid-template-columns:minmax(0,1fr)}nav{border-right:0;border-bottom:1px solid var(--line);padding:10px 15px}main{padding:25px 16px}.steps li{padding-left:36px}}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="#lap-hoa-don">UltraMart</a><span class="site-name">Hướng dẫn sử dụng</span>
+  <div class="search"><input id="search" type="search" placeholder="Tìm hướng dẫn…" aria-label="Tìm hướng dẫn" aria-controls="results"><div id="results" hidden></div></div>
+</header>
+<div class="layout">
+  <nav id="menu" aria-label="Các bài hướng dẫn"></nav>
+  <main id="article"></main>
+  <aside class="toc" aria-label="Trong bài này"><div class="toc-inner"><strong>Trong bài này</strong><div id="toc"></div></div></aside>
+</div>
+<script>
+const guides = {
+  "Bắt đầu": [
+    ["dang-nhap","Đăng nhập",[
+      ["Nhập thông tin tài khoản","Điền tên đăng nhập và mật khẩu được cấp rồi bấm Đăng nhập. Nếu cần đặt lại mật khẩu, bấm Quên mật khẩu? ngay dưới nút Đăng nhập.",[
+        ["dang-nhap.png","Màn hình Đăng nhập với ô tên đăng nhập, ô mật khẩu và liên kết Quên mật khẩu?."]]],
+      ["Kiểm tra vai trò và mở hướng dẫn","Bấm vào tên nhân viên ở góc dưới bên trái để xem thông tin tài khoản. Trong menu này, chọn Hướng dẫn, Đổi mật khẩu hoặc Đăng xuất tùy thao tác cần thực hiện.",[
+        ["menu-tai-khoan.png","Trang chủ của Quản lý với menu tài khoản đang mở ở góc dưới bên trái."]]]]],
+    ["mat-khau","Mật khẩu và đăng xuất",[
+      ["Quên mật khẩu","Tại màn hình đăng nhập, chọn Quên mật khẩu? rồi nhập các thông tin xác minh và mật khẩu mới theo biểu mẫu.",[["quen-mat-khau.png", "Biểu mẫu đặt lại mật khẩu yêu cầu tên đăng nhập, mã nhân viên, số điện thoại và email đã đăng ký."]]],
+      ["Đổi mật khẩu","Mở menu tài khoản, chọn Đổi mật khẩu, nhập mật khẩu hiện tại và xác nhận mật khẩu mới.",[["doi-mat-khau.png", "Nhập mật khẩu hiện tại và xác nhận mật khẩu mới có ít nhất 8 ký tự."]]],
+      ["Đăng xuất","Cuối ca, mở menu tài khoản và chọn Đăng xuất."]]]
+  ],
+  "Bán hàng": [
+    ["lap-hoa-don","Lập hóa đơn và thanh toán",[
+      ["Mở màn hình Tạo hóa đơn","Chọn Tạo hóa đơn trên thanh chức năng hoặc mở Hóa đơn rồi bấm + Tạo hóa đơn."],
+      ["Thêm sản phẩm và nhập serial","Tìm theo mã hoặc tên sản phẩm, chọn kết quả rồi bấm Thêm vào giỏ. Với hàng cần serial, nhập hoặc quét từng mã, kiểm tra số serial khớp với số lượng rồi bấm Ghi nhận serial.",[
+        ["nhap-serial.png","Cửa sổ Nhập Serial/IMEI có ô nhập mã, số lượng serial đã nhập và nút Ghi nhận serial."],
+        ["lap-hoa-don.png","Màn hình lập hóa đơn sau khi thêm sản phẩm và nhập serial. Kiểm tra mã trong cột Số Serial/IMEI."]]],
+      ["Kiểm tra và thanh toán","Chọn khách hàng nếu có hồ sơ, kiểm tra ưu đãi rồi bấm Thanh toán. Nếu trả tiền mặt, nhập tiền khách đưa và kiểm tra tiền thừa hoặc còn thiếu. Nếu chuyển khoản, kiểm tra tiền đã nhận trước khi bấm Xác nhận thanh toán.",[
+        ["thanh-toan.png","Cửa sổ thanh toán có hai phương thức, ô Tiền khách đưa và nút Xác nhận thanh toán."]]],
+      ["Kiểm tra kết quả","Đối chiếu mã hóa đơn đã lưu. Khi cần, chọn máy in và in hóa đơn từ cửa sổ xem trước."]]],
+    ["dat-coc","Nhận và xử lý đặt cọc",[
+      ["Nhận cọc","Thêm sản phẩm vào giỏ, chọn khách đã có hồ sơ, tích Đặt cọc giữ hàng rồi bấm Nhận cọc. Nhập tiền cọc tối thiểu 20% và nhỏ hơn tổng đơn. Kiểm tra số còn lại khi giao hàng rồi xác nhận sau khi đã thu cọc.",[
+        ["nhan-coc.png","Cửa sổ Thanh toán tiền cọc. Dòng đầu hiển thị tổng đơn, mức cọc tối thiểu và số tiền còn lại khi giao hàng."]]],
+      ["Giao hàng","Trong Hóa đơn, chọn đơn đặt cọc và bấm Xử lý đặt cọc. Nhập serial khi giao hàng và thu số tiền còn lại.",[["tim-don-da-coc.png", "Lọc Đã đặt cọc, chọn đơn rồi bấm Xử lý đặt cọc."], ["xac-nhan-giao-hang.png", "Kiểm tra hạn giữ hàng và số tiền còn phải thu trong hộp thoại, rồi bấm OK để tiếp tục."], ["thu-phan-con-lai.png", "Đối chiếu Tổng đơn, Đã cọc và Còn phải thu trước khi xác nhận thanh toán."]]],
+      ["Hoàn cọc","Với đơn Quá hạn – chờ hoàn cọc, hoàn toàn bộ tiền cọc rồi ghi nhận phương thức và xác nhận trong hệ thống.",[["don-da-hoan-coc.png", "Sau khi hoàn cọc, mở chi tiết để kiểm tra trạng thái Đã hủy – đã hoàn cọc và số tiền đã hoàn."]]]]],
+    ["hoa-don-tam","Lưu hóa đơn tạm",[
+      ["Lưu giỏ hàng đang nhập","Trên màn hình lập hóa đơn, bấm Lưu tạm."],
+      ["Tiếp tục bán hàng","Trong cùng phiên làm việc, bấm Mở hóa đơn tạm, chọn giỏ đã lưu rồi kiểm tra lại thông tin trước khi thanh toán.",[["mo-hoa-don-tam.png", "Chọn giỏ đã lưu theo thời điểm và khách hàng, rồi bấm Mở hóa đơn."]]]]],
+    ["in-hoa-don","Xem và in lại hóa đơn",[
+      ["Tìm hóa đơn","Mở Hóa đơn và tìm theo mã hoặc thông tin khách hàng. Có thể lọc theo trạng thái, hình thức thanh toán và khoảng ngày. Nhân viên bán hàng xem được hóa đơn thuộc phạm vi ca của mình.",[
+        ["danh-sach-hoa-don.png","Bộ lọc và danh sách hóa đơn. Chọn một dòng rồi bấm Xem chi tiết ở góc dưới bên phải."]]],
+      ["Kiểm tra chi tiết","Đối chiếu mã hóa đơn, trạng thái, sản phẩm, VAT, chiết khấu và tổng thanh toán. Bấm In hóa đơn để mở bản xem trước.",[
+        ["chi-tiet-hoa-don.png","Màn hình Chi tiết hóa đơn có nút In hóa đơn ở góc dưới bên phải."]]],
+      ["Chọn máy in và in","Kiểm tra bản xem trước rồi chọn Máy in đích. Để lưu bản PDF, chọn Microsoft Print to PDF. Bấm In hóa đơn để tiếp tục.",[
+        ["xem-truoc-in.png","Bản xem trước hóa đơn nằm bên trái. Máy in đích và nút In hóa đơn nằm bên phải."]]]]]
+  ],
+  "Chăm sóc khách hàng": [
+    ["khach-hang","Tra cứu và cập nhật khách hàng",[
+      ["Tìm khách hàng","Mở Khách hàng. Tìm theo mã, họ tên, số điện thoại hoặc tích hạng thẻ để lọc.",[["loc-khach-hang.png", "Ví dụ lọc khách hàng thuộc hạng Đồng và Bạc. Chọn một dòng để xem hồ sơ."]]],
+      ["Thêm hồ sơ","Bấm Thêm khách hàng, nhập họ tên, địa chỉ và số điện thoại có 10 chữ số, bắt đầu bằng 0. Mã khách hàng được tạo khi lưu.",[["them-khach-hang.png", "Nhập họ tên, số điện thoại và địa chỉ. Hồ sơ mới bắt đầu ở hạng Đồng với 0 điểm tích lũy."]]],
+      ["Sửa hồ sơ","CSKH và Quản lý có thể chọn dòng và bấm Sửa khách hàng. Bán hàng có thể xem và thêm hồ sơ."]]],
+    ["doi-tra","Lập và in phiếu đổi trả",[
+      ["Tìm hóa đơn gốc","Mở Đổi trả, bấm Tạo yêu cầu đổi trả, tra cứu rồi chọn hóa đơn cần xử lý.",[["tim-hoa-don-doi-tra.png", "Nhập mã hóa đơn hoặc số điện thoại của khách rồi chọn hóa đơn trong kết quả."]]],
+      ["Chọn hàng và hình thức","Chọn sản phẩm, số lượng và kiểm tra serial của máy khách trả nếu có. Chọn Trả hàng hoàn tiền hoặc Đổi hàng cùng mã theo điều kiện hiển thị.",[["chon-hang-doi-tra.png", "Kiểm tra số lượng còn được trả, chọn sản phẩm và bấm Xem tiền và tiếp tục."]]],
+      ["Xác nhận và lưu","Đối chiếu sản phẩm, số lượng, phí đổi trả và số tiền hoàn. Nhập lý do, tích Đã kiểm tra sản phẩm, phụ kiện và điều kiện đổi trả rồi bấm Xác nhận và lưu phiếu. Khi hoàn tiền, xác nhận sau khi đã hoàn cho khách.",[
+        ["xac-nhan-doi-tra.png","Bước Xác nhận của phiếu trả hàng hoàn tiền do lỗi kỹ thuật. Ví dụ trong ảnh hoàn 71.604 VNĐ và phí đổi trả bằng 0 VNĐ."]]],
+      ["Xem hoặc in lại","Tìm phiếu theo mã hoặc lọc theo Hình thức và ngày. Chọn Xem chi tiết rồi bấm Xem trước và in.",[["loc-phieu-doi-tra.png", "Chọn Hình thức để lọc phiếu, sau đó chọn dòng cần kiểm tra."], ["chi-tiet-phieu-doi-tra.png", "Cửa sổ chi tiết của một phiếu đã lưu. Bấm Xem trước và in ở góc dưới bên phải."]]]]]
+  ],
+  "Quản lý": [
+    ["san-pham","Sản phẩm, danh mục và nhà cung cấp",[
+      ["Tạo danh mục và nhà cung cấp","Dùng Quản lý danh mục trong Sản phẩm để tạo danh mục và chọn thuế. Thêm hoặc cập nhật nhà cung cấp ở màn hình Nhà cung cấp.",[["quan-ly-danh-muc.png", "Cửa sổ Quản lý danh mục có nút Thêm danh mục và Gán thuế hàng loạt."], ["quan-ly-nha-cung-cap.png", "Màn hình Nhà cung cấp có ô tìm kiếm, bộ lọc trạng thái và nút thêm hoặc sửa."]]],
+      ["Thêm hoặc sửa sản phẩm","Chọn danh mục, điền tên, giá nhập, tồn kho và nhà cung cấp. Kiểm tra tùy chọn quản lý serial nếu sản phẩm cần theo dõi từng máy.",[["them-san-pham.png", "Chọn danh mục để hiển thị thuế. Kiểm tra giá bán đã gồm VAT và tùy chọn Quản lý theo Serial/IMEI trước khi lưu."]]]]],
+    ["uu-dai","Quản lý ưu đãi",[
+      ["Tạo chương trình","Mở Ưu đãi, chọn cách giảm, mức giảm, thời gian và phạm vi áp dụng.",[["uu-dai-danh-muc.png", "Ví dụ giảm phần trăm theo danh mục. Tích các danh mục được áp dụng."]]],
+      ["Thiết lập điều kiện","Chọn danh mục, sản phẩm hoặc hạng thẻ nếu cần. Kiểm tra số lượt áp dụng và lưu chương trình.",[["uu-dai-san-pham.png", "Ví dụ giảm một số tiền cho sản phẩm được chọn. Tìm sản phẩm rồi bấm Thêm đã chọn."]]]]],
+    ["phan-ca","Nhân viên và phân công ca",[
+      ["Thêm nhân viên","Mở Nhân viên, điền hồ sơ và chọn đúng vai trò trước khi lưu.",[["them-nhan-vien.png", "Kiểm tra thông tin hồ sơ và chọn đúng vai trò trước khi bấm Lưu nhân viên."]]],
+      ["Phân công ca","Mở Ca làm, chọn tuần, ngày và ca. Chọn nhân viên rồi lưu. Hệ thống không cho phân công ở ngày đã qua.",[["phan-cong-ca.png", "Chọn nhân viên trong gợi ý, kiểm tra ca làm và ngày trực rồi bấm Lưu."]]]]],
+    ["bao-cao","Xem báo cáo",[
+      ["Chọn kỳ báo cáo","Mở Báo cáo, chọn khoảng thời gian cần xem rồi cập nhật dữ liệu."],
+      ["Đọc số liệu","Đối chiếu chỉ số tổng quan, biểu đồ và nhóm sản phẩm bán chạy trong kỳ đã chọn.",[["bao-cao-thong-ke.png", "Báo cáo hiển thị chỉ số tổng quan, biểu đồ doanh thu, cơ cấu theo danh mục và Top 5 sản phẩm bán chạy."]]]]]
+  ]
+};
+const articles = Object.entries(guides).flatMap(([group, list]) => list.map(([id,title,steps]) => ({group,id,title,steps})));
+const menu = document.querySelector("#menu");
+const article = document.querySelector("#article");
+const toc = document.querySelector("#toc");
+const search = document.querySelector("#search");
+const results = document.querySelector("#results");
+const activeLinks = new Map();
+const create = (tag, value, className) => {
+  const element = document.createElement(tag);
+  if (value) element.textContent = value;
+  if (className) element.className = className;
+  return element;
+};
+for (const [group,list] of Object.entries(guides)) {
+  const details = create("details");
+  details.append(create("summary",group));
+  for (const [id,title] of list) {
+    const link = create("a",title);
+    link.href = "#" + id;
+    details.append(link);
+    activeLinks.set(id,{link,details});
+  }
+  menu.append(details);
+}
+function showArticle() {
+  const [id,step] = location.hash.slice(1).split("/");
+  const page = articles.find(item => item.id === id) || articles.find(item => item.id === "lap-hoa-don");
+  if (article.dataset.id !== page.id) {
+    article.dataset.id = page.id;
+    for (const {link} of activeLinks.values()) link.removeAttribute("aria-current");
+    const {link,details} = activeLinks.get(page.id);
+    link.setAttribute("aria-current","page");
+    details.open = true;
+    const roles = {"Bắt đầu":"Tất cả vai trò","Bán hàng":"Bán hàng và Quản lý","Chăm sóc khách hàng":"CSKH và Quản lý","Quản lý":"Quản lý"};
+    article.replaceChildren(create("p",page.group,"crumb"),create("h1",page.title),create("p","Dành cho " + roles[page.group],"role"));
+    const list = create("ol",null,"steps");
+    toc.replaceChildren();
+    page.steps.forEach(([heading, body, images = []],i) => {
+      const item = create("li");
+      item.id = "buoc-" + (i+1);
+      item.append(create("h2",heading),create("p",body));
+      for (const [src, caption] of images) {
+        const figure = create("figure", null, "example");
+        const link = create("a");
+        link.href = src;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.setAttribute("aria-label", "Mở ảnh kích thước đầy đủ. " + caption);
+        const image = create("img");
+        image.src = src;
+        image.alt = caption;
+        image.loading = "lazy";
+        link.append(image);
+        figure.append(link, create("figcaption", caption + " Bấm vào ảnh để xem chi tiết."));
+        item.append(figure);
+      }
+      list.append(item);
+      const jump = create("a",heading);
+      jump.href = "#" + page.id + "/" + item.id;
+      toc.append(jump);
+    });
+    article.append(list);
+    document.title = page.title + " · UltraMart";
+  }
+  if (step) document.getElementById(step)?.scrollIntoView();
+  else window.scrollTo(0,0);
+}
+const normalize = value => value.toLocaleLowerCase("vi").normalize("NFD").replace(/\p{Diacritic}/gu,"").replace(/đ/g,"d");
+function updateSearch() {
+  const query = normalize(search.value.trim());
+  results.replaceChildren();
+  results.hidden = !query;
+  if (!query) return;
+  const matches = articles.filter(page => normalize(
+    [page.group, page.title, ...page.steps.flatMap(([heading, body]) => [heading, body])].join(" ")
+  ).includes(query));
+  for (const page of matches) {
+    const link = create("a",page.title);
+    link.href = "#" + page.id;
+    link.addEventListener("click",() => { search.value = ""; results.hidden = true; });
+    results.append(link);
+  }
+  if (!matches.length) results.append(create("span","Không tìm thấy bài phù hợp."));
+}
+search.addEventListener("input",updateSearch);
+search.addEventListener("focus",updateSearch);
+search.addEventListener("keydown",event => {
+  if (event.key === "Escape") results.hidden = true;
+  if (event.key === "Enter" && !results.hidden) results.querySelector("a")?.click();
+});
+document.addEventListener("click",event => { if (!event.target.closest(".search")) results.hidden = true; });
+window.addEventListener("hashchange",showArticle);
+showArticle();
+</script>
+</body>
+</html>
