@@ -44,6 +44,7 @@ public class KhachHangController {
 
 	// Thêm khách hàng mới
 	public KhachHang themKhachHang(String hoTen, String soDienThoai, String diaChi) throws SQLException {
+		Util.PhienDangNhap.yeuCau("KHACH_HANG_THEM");
 		String ten = kiemTraHoTen(hoTen);
 		String sdt = kiemTraSoDienThoai(soDienThoai);
 		String dc = kiemTraDiaChi(diaChi);
@@ -59,6 +60,7 @@ public class KhachHangController {
 
 	// Cập nhật thông tin cá nhân
 	public boolean capNhatKhachHang(String maKH, String hoTen, String soDienThoai, String diaChi) throws SQLException {
+		Util.PhienDangNhap.yeuCau("KHACH_HANG_SUA");
 
 		String ma = kiemTraBatBuoc(maKH, "Mã khách hàng").toUpperCase(Locale.ROOT);
 

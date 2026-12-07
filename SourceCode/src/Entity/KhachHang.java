@@ -6,9 +6,10 @@ public class KhachHang {
 	private String soDienThoai;
 	private String diaChi;
 	private int diemTichLuy;
-	private HANGTHE hangThe = HANGTHE.DONG;
+	private HANGTHE hangThe;
 
 	public KhachHang() {
+		this.hangThe = HANGTHE.DONG;
 	}
 
 	public KhachHang(String maKH, String hoTen, String soDienThoai, String diaChi) {
@@ -16,6 +17,7 @@ public class KhachHang {
 	}
 
 	public KhachHang(String maKH, String hoTen, String soDienThoai, String diaChi, int diemTichLuy) {
+		this();
 		this.maKH = maKH;
 		this.hoTen = hoTen;
 		this.soDienThoai = soDienThoai;
@@ -73,9 +75,9 @@ public class KhachHang {
 	}
 
 	public HANGTHE tinhHangThe() {
-        if (diemTichLuy >= 1000) return HANGTHE.KIMCUONG;
-        if (diemTichLuy >= 500) return HANGTHE.VANG;
-        if (diemTichLuy >= 200) return HANGTHE.BAC;
+        if (diemTichLuy >= 5000) return HANGTHE.KIMCUONG;
+        if (diemTichLuy >= 1000) return HANGTHE.VANG;
+        if (diemTichLuy >= 500) return HANGTHE.BAC;
         return HANGTHE.DONG;
     }
 
