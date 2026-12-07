@@ -35,6 +35,14 @@ public class ChiTietHoaDonUI extends JPanel {
 	private DefaultTableModel model;
 
 	private JLabel lblMaHD;
+	private JLabel lblTrangThai;
+	private JLabel lblHanCoc;
+	private JLabel lblTienCoc;
+	private JLabel lblSoDuCoc;
+	private JLabel nhanSoDuCoc;
+	private JPanel pnlTongKet;
+	private JButton btnIn;
+	private JButton btnXuLyCoc;
 	private JLabel lblSoSanPham;
 	private JLabel lblTongTienHang;
 	private JLabel lblTienChuaVat;
@@ -44,12 +52,18 @@ public class ChiTietHoaDonUI extends JPanel {
 
 	private final Controller.HoaDonController controller = new Controller.HoaDonController();
 	private final Runnable quayLai;
+	private final Runnable xuLyCoc;
 
 	private final NumberFormat dinhDangTien = NumberFormat.getNumberInstance(Locale.US);
 
 	public ChiTietHoaDonUI(String maHD, Runnable quayLai) {
+		this(maHD, quayLai, null);
+	}
+
+	public ChiTietHoaDonUI(String maHD, Runnable quayLai, Runnable xuLyCoc) {
 		this.maHD = maHD;
 		this.quayLai = quayLai;
+		this.xuLyCoc = xuLyCoc;
 		dinhDangTien.setMinimumFractionDigits(0);
 		dinhDangTien.setMaximumFractionDigits(2);
 		setBackground(new Color(247, 249, 252));
@@ -77,7 +91,7 @@ public class ChiTietHoaDonUI extends JPanel {
 		add(pnlHeader, BorderLayout.NORTH);
 
 		// Thông tin hóa đơn
-		JPanel pnlThongTin = new JPanel(new GridLayout(1, 2, 12, 8));
+		JPanel pnlThongTin = new JPanel(new GridLayout(0, 2, 12, 8));
 		pnlThongTin.setBackground(Color.WHITE);
 
 		pnlThongTin
@@ -93,6 +107,11 @@ public class ChiTietHoaDonUI extends JPanel {
 
 		pnlThongTin.add(lblMaHD);
 		pnlThongTin.add(lblSoSanPham);
+		lblTrangThai = new JLabel();
+		lblTrangThai.setFont(new Font("Segoe UI", Font.BOLD, 15));
+		lblHanCoc = new JLabel();
+		pnlThongTin.add(lblTrangThai);
+		pnlThongTin.add(lblHanCoc);
 
 		// Bảng chi tiết hóa đơn
 		String[] columns = { "STT", "Mã sản phẩm", "Số lượng", "Đơn giá (VNĐ)", "Thành tiền (VNĐ)", "Thuế (%)",
@@ -105,7 +124,15 @@ public class ChiTietHoaDonUI extends JPanel {
 			}
 		};
 
-		tblChiTiet = new JTable(model);
+		tblChiTiet = new JTable(model) {
+			@Override public boolean getScrollableTracksViewportWidth() {
+				if (!(getParent() instanceof javax.swing.JViewport khung)) return false;
+				int rong = 0;
+				for (int cot = 0; cot < getColumnCount(); cot++)
+					rong += getColumnModel().getColumn(cot).getPreferredWidth();
+				return khung.getWidth() >= rong;
+			}
+		};
 		tblChiTiet.setRowHeight(28);
 		tblChiTiet.setFont(new Font("Arial", Font.PLAIN, 14));
 		tblChiTiet.setFillsViewportHeight(true);
@@ -121,14 +148,9 @@ public class ChiTietHoaDonUI extends JPanel {
 		tblChiTiet.getTableHeader().setReorderingAllowed(false);
 		tblChiTiet.setIntercellSpacing(new java.awt.Dimension(0, 1));
 
-		tblChiTiet.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+		tblChiTiet.getTableHeader().setPreferredSize(new java.awt.Dimension(0, 36));
 
-		int[] doRong = { 45, 110, 75, 120, 135, 75, 125, 130, 145 };
-
-		for (int i = 0; i < doRong.length; i++) {
-			tblChiTiet.getColumnModel().getColumn(i).setPreferredWidth(doRong[i]);
-		}
-
+		tblChiTiet.setPreferredScrollableViewportSize(new java.awt.Dimension(680, 210));
 		JScrollPane scroll = new JScrollPane(tblChiTiet);
 		scroll.getViewport().setBackground(Color.WHITE);
 
@@ -145,7 +167,7 @@ public class ChiTietHoaDonUI extends JPanel {
 		add(pnlCenter, BorderLayout.CENTER);
 
 		// Tổng kết hóa đơn
-		JPanel pnlTongKet = new JPanel(new GridLayout(5, 2, 10, 8));
+		pnlTongKet = new JPanel(new GridLayout(0, 2, 10, 8));
 
 		pnlTongKet.setBackground(Color.WHITE);
 		pnlTongKet
@@ -201,7 +223,8 @@ public class ChiTietHoaDonUI extends JPanel {
 		btnDong.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
 		btnDong.addActionListener(e -> quayLai.run());
 
-		JButton btnIn = new JButton("In hóa đơn");
+		btnIn = new JButton("In hóa đơn");
+		btnIn.setEnabled(false);
 		GiaoDienChung.apDungNutVang(btnIn);
 		btnIn.addActionListener(e -> {
 			if (hoaDon == null || hoaDon.getDsChiTiet().isEmpty()) {
@@ -214,6 +237,13 @@ public class ChiTietHoaDonUI extends JPanel {
 		JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 		pnlNut.setBackground(getBackground());
 
+		btnXuLyCoc = new JButton("Xử lý đặt cọc");
+		GiaoDienChung.apDungNutVang(btnXuLyCoc);
+		btnXuLyCoc.setVisible(false);
+		btnXuLyCoc.addActionListener(e -> {
+			if (xuLyCoc != null) xuLyCoc.run();
+		});
+		pnlNut.add(btnXuLyCoc);
 		pnlNut.add(btnIn);
 		pnlNut.add(btnDong);
 
@@ -226,6 +256,12 @@ public class ChiTietHoaDonUI extends JPanel {
 		pnlBottom.add(pnlNut, BorderLayout.SOUTH);
 
 		add(pnlBottom, BorderLayout.SOUTH);
+		JPanel cuaSoChiTiet = new JPanel(new BorderLayout(12, 12));
+		cuaSoChiTiet.setBackground(getBackground());
+		cuaSoChiTiet.add(pnlHeader, BorderLayout.NORTH);
+		cuaSoChiTiet.add(pnlCenter, BorderLayout.CENTER);
+		cuaSoChiTiet.add(pnlBottom, BorderLayout.SOUTH);
+		add(CuaSoHoaDon.cuonNoiDung(cuaSoChiTiet, 525, 0), BorderLayout.CENTER);
 	}
 
 	private void loadChiTietHoaDon() {
@@ -233,6 +269,10 @@ public class ChiTietHoaDonUI extends JPanel {
 
 		try {
 			hoaDon = controller.layHoaDon(maHD);
+			if (hoaDon != null) {
+				hienThongTinDatCoc();
+				lblTrangThai.setText("Trạng thái: " + hoaDon.getTrangThai());
+			}
 			List<ChiTietHoaDon> dsChiTiet = hoaDon == null ? List.of() : hoaDon.getDsChiTiet();
 
 			if (dsChiTiet == null || dsChiTiet.isEmpty()) {
@@ -270,6 +310,9 @@ public class ChiTietHoaDonUI extends JPanel {
 			lblTongChietKhau.setText(dinhDangTien(tongKet.chietKhau()) + " VNĐ");
 
 			lblTongThanhToan.setText(dinhDangTien(tongKet.thanhToan()) + " VNĐ");
+			btnIn.setEnabled(hoaDon.getTienDatCoc() == null || hoaDon.getTienDatCoc().signum() == 0
+					|| "Đã thanh toán".equals(hoaDon.getTrangThai()));
+			canCotChiTiet();
 
 		} catch (Exception ex) {
 			JOptionPane.showMessageDialog(this, "Không thể tải chi tiết hóa đơn.\nChi tiết lỗi: " + ex.getMessage(),
@@ -277,6 +320,60 @@ public class ChiTietHoaDonUI extends JPanel {
 
 			ex.printStackTrace();
 		}
+	}
+
+	private void hienThongTinDatCoc() throws java.sql.SQLException {
+		java.math.BigDecimal daCoc = hoaDon.getTienDatCoc();
+		if (daCoc == null || daCoc.signum() <= 0) return;
+		boolean coHanCoc = false;
+		try {
+			var coc = controller.xemDatCoc(maHD);
+			hoaDon = coc.hoaDon();
+			coHanCoc = true;
+			lblHanCoc.setText("Hạn giữ hàng: " + coc.hanGiuHang()
+					.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+		} catch (java.sql.SQLException ex) {
+			if (!"Không tìm thấy đơn đặt cọc.".equals(ex.getMessage())) throw ex;
+			lblHanCoc.setText("Hóa đơn cũ chưa có hạn giữ hàng");
+		}
+		String trangThai = hoaDon.getTrangThai();
+		boolean daThanhToan = "Đã thanh toán".equals(trangThai);
+		boolean choHoan = "Quá hạn – chờ hoàn cọc".equals(trangThai);
+		boolean daHoan = "Đã hủy – đã hoàn cọc".equals(trangThai);
+		btnXuLyCoc.setVisible(xuLyCoc != null && coHanCoc && ("Đã đặt cọc".equals(trangThai) || choHoan));
+
+		lblTienCoc = new JLabel(dinhDangTien(daCoc) + " VNĐ");
+		java.math.BigDecimal soDu;
+		if (choHoan || daHoan) {
+			nhanSoDuCoc = new JLabel(daHoan ? "Đã hoàn cọc:" : "Chờ hoàn cọc:");
+			soDu = daCoc;
+		} else {
+			nhanSoDuCoc = new JLabel("Còn phải thu:");
+			soDu = daThanhToan ? java.math.BigDecimal.ZERO
+					: hoaDon.getTongTien().subtract(daCoc).max(java.math.BigDecimal.ZERO);
+		}
+		lblSoDuCoc = new JLabel(dinhDangTien(soDu) + " VNĐ");
+		lblSoDuCoc.setFont(new Font("Segoe UI", Font.BOLD, 16));
+		pnlTongKet.add(new JLabel("Tiền đã nhận cọc:"));
+		pnlTongKet.add(lblTienCoc);
+		pnlTongKet.add(nhanSoDuCoc);
+		pnlTongKet.add(lblSoDuCoc);
+		lblTrangThai.setOpaque(true);
+		lblTrangThai.setBackground(daThanhToan ? new Color(232, 246, 238) : new Color(255, 237, 174));
+		lblTrangThai.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+	}
+
+	private void canCotChiTiet() {
+		var fontTieuDe = tblChiTiet.getTableHeader().getFontMetrics(tblChiTiet.getTableHeader().getFont());
+		var fontDong = tblChiTiet.getFontMetrics(tblChiTiet.getFont());
+		for (int cot = 0; cot < tblChiTiet.getColumnCount(); cot++) {
+			var cotHienThi = tblChiTiet.getColumnModel().getColumn(cot);
+			int rong = fontTieuDe.stringWidth(String.valueOf(cotHienThi.getHeaderValue())) + 32;
+			for (int dong = 0; dong < tblChiTiet.getRowCount(); dong++)
+				rong = Math.max(rong, fontDong.stringWidth(String.valueOf(tblChiTiet.getValueAt(dong, cot))) + 24);
+			cotHienThi.setPreferredWidth(rong);
+		}
+		tblChiTiet.revalidate();
 	}
 
 	// Định dạng tiền Việt Nam
